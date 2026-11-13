@@ -11,6 +11,9 @@
 #     method's defaults (a named list). alpha: the experiment's alpha.
 #   result_columns          named character vector: the fixed result columns -> their type
 #   results_schema_version  integer; raise by one when result_columns or their meaning change
+#   convergence_statuses    character vector: the values of convergence_status, in precedence
+#                           order (see Convergence status)
+#   convergence_status_version  integer; raise by one when the statuses or their precedence change
 #
 # Method spec (one sub-folder per method, exporting `spec`):
 #   name      the only name used for the method (result column `method`)
@@ -19,18 +22,30 @@
 #   fit       function(data, settings) -> named list with any of estimate, se, df, ci_lower,
 #             ci_upper, p_value, reject, converged, singular. data holds one replicate;
 #             settings are the defaults merged with the overrides, plus settings$alpha.
+#   applies   optional applicability gate: function(data, settings) -> TRUE or FALSE, called per
+#             replicate before fit(). FALSE skips the replicate. Its threshold is a setting.
+#
+# Status of a row: "success" (fit() returned), "failure" (fit() raised an error) or
+#   "skipped_by_config" (the gate was closed; fit() did not run).
+# Convergence status: a row that ran gets the first that applies of
+#   error (status "failure") > not_converged (converged FALSE) > converged_singular (singular
+#   TRUE) > converged_warning (fit() warned) > converged_ok. A skipped row gets "skipped".
+#   converged or singular NA from fit() is no claim. "Converged" means the method met its own
+#   stopping rule; each method documents that rule in its header.
 #
 # Invariants:
 #   - Every row has exactly result_columns, in that order and with those types; NA where the
 #     method has no value.
 #   - alpha is recorded on every row; a method never sets its own alpha.
-#   - Not built yet (issue #4): the failure row for errors in fit(), warnings, skipped_by_config
-#     and the convergence-status precedence. Until then every row has status "success" and
-#     convergence_status "converged_ok", and an error in fit() stops run_method().
+#   - One error boundary per replicate: an error in fit() gives a failure row (converged FALSE,
+#     the message in error_message, value columns NA) and the other replicates carry on.
+#   - Warnings from fit() are muffled and kept in warning_message, joined with "; " (NA if none).
+#   - time_seconds is the run time of fit(); NA on skipped rows.
 # Errors:
 #   - Stops on a method name that is not registered, listing the registered names.
 #   - Stops on override names that are not in the method's defaults, and on an alpha setting.
-#   - Stops when fit() returns a name outside the list above, or a value that is not length 1.
+#   - Stops when fit() returns a name outside the list above, or a value that is not length 1
+#     (a bug in the method, so not a failure row).
 # Never:
 #   - Reads or writes files.
 # Tests: tests/testthat/test-method-contract.R
@@ -40,16 +55,20 @@
 
 box::use(
   ./run[run_spec],
+  ./iterative_fit,
   ./welch_t,
+  ./wilcoxon,
 )
 
 #' @export
-box::use(./columns[result_columns, results_schema_version])
+box::use(./columns[result_columns, results_schema_version, convergence_statuses, convergence_status_version])
 
 #' @export
 registry <- function() {
   list(
-    welch_t = welch_t$spec
+    welch_t = welch_t$spec,
+    wilcoxon = wilcoxon$spec,
+    iterative_fit = iterative_fit$spec
   )
 }
 

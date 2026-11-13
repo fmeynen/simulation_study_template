@@ -7,12 +7,30 @@ synonyms not to use. Add a term here when you introduce one.
 metrics (bias, MSE, coverage, type I error, power) per scenario x method.
 _Avoid_: summary table, results table.
 
+**Applicability gate**: a method's optional `applies(data, settings)`, with its threshold as a
+setting (e.g. `max_n`); when closed, the replicate gets `status = "skipped_by_config"` and
+`convergence_status = "skipped"`, not a failure.
+_Avoid_: filter, guard, skip rule.
+
+**Convergence status**: the one `convergence_status` of a result row: `error` > `not_converged` >
+`converged_singular` > `converged_warning` > `converged_ok` for a row that ran, `skipped` for a row
+a gate skipped. Converged means the method met its own stopping rule.
+_Avoid_: fit status, convergence flag.
+
+**Convergence shares**: the `prop_<status>` columns of the aggregation table, one per convergence
+status; per scenario x method they sum to 1.
+_Avoid_: convergence rates, convergence proportions.
+
 **Experiment**: one file `experiments/<name>.R` holding a `settings()` function and one guarded call
 to `pipeline$run_experiment()`; it answers one question.
 _Avoid_: study (the whole repo), script, simulation.
 
-**Method spec**: the list a method exports (`name`, `version`, `defaults`, `fit`); `registry()`
-lists every method spec by name.
+**Failure row**: the result row of a replicate whose `fit()` raised an error: `status =
+"failure"`, `converged = FALSE`, `convergence_status = "error"`, the message in `error_message`.
+_Avoid_: error row, failed fit.
+
+**Method spec**: the list a method exports (`name`, `version`, `defaults`, `fit`, and optionally
+`applies`); `registry()` lists every method spec by name.
 _Avoid_: method object, method definition.
 
 **Replicate**: one simulated data set of a scenario, numbered `b = 1..B`.
