@@ -22,22 +22,25 @@
 #
 # Workflow:
 #   1. A golden test fails after a change that should not affect results: fix the code.
-#   2. After an intended change: bump the changed method's version, then run
-#      compare_golden(experiment, allowed = list(...)) with the differences you expect.
+#   2. After an intended change: bump the changed method's version (or the shared version that
+#      covers the change), then run compare_golden(experiment, allowed = list(...)) with the
+#      differences you expect.
 #   3. Only then make_golden(experiment, allowed = list(...)), and list the differences and the
 #      reason in the commit message. Never regenerate "to be safe" or to make a test pass.
 #
 # Invariants:
 #   - Ignored: timings (time_seconds, *_seconds), timestamps (*_at, POSIXt and Date columns) and
 #     paths (path, *_path). The fixture does not store them.
-#   - Rows are compared per method, keyed by scenario_id and replicate; doubles agree within a
-#     relative tolerance of 1e-8, NA must match NA.
-#   - A change of versions alone is not a difference.
+#   - Rows are compared per method, keyed by scenario_id and replicate; doubles agree when
+#     |a - b| <= 1e-8 * max(1, |b|) (relative, absolute below 1); NA, NaN and +-Inf must match.
+#   - A change of versions alone is not a difference; make_golden() reports it.
 # Errors:
 #   - "bump needed": a method's rows changed while its version and every shared version stayed
 #     the same. This fails even when the difference is allowed.
 #   - A difference outside allowed, listing each method and its columns.
-#   - compare_golden() without a fixture; make_golden() on the committed fixture while tests run.
+#   - compare_golden() without a fixture.
+# Never:
+#   - make_golden() writes the committed fixture while tests run.
 # Tests: tests/testthat/test-golden.R, tests/testthat/test-golden-<experiment>.R
 # ---------------------------------------------------------------------------------------------
 # nolint end
@@ -90,12 +93,12 @@ same_values <- function(a, b) {
   if (!identical(typeof(a), typeof(b)) || !identical(is.na(a), is.na(b))) {
     return(FALSE)
   }
-  known <- !is.na(a)
-  if (is.double(a)) {
-    all(abs(a[known] - b[known]) <= tolerance * pmax(1, abs(b[known])))
-  } else {
-    identical(a[known], b[known])
+  if (!is.double(a)) {
+    return(identical(a, b))
   }
+  finite <- is.finite(a) & is.finite(b)
+  identical(a[!finite], b[!finite]) &&
+    all(abs(a[finite] - b[finite]) <= tolerance * pmax(1, abs(b[finite])))
 }
 
 # The rows of one method, ordered by scenario_id and replicate.
@@ -135,11 +138,12 @@ bump_needed <- function(found, stored_versions, current_versions) {
     return(character())
   }
   Filter(function(method) {
-    identical(stored_versions$methods[method], current_versions$methods[method])
+    versioned <- method %in% names(stored_versions$methods) && method %in% names(current_versions$methods)
+    versioned && identical(stored_versions$methods[[method]], current_versions$methods[[method]])
   }, names(found))
 }
 
-describe <- function(found) {
+format_differences <- function(found) {
   vapply(names(found), function(method) {
     columns <- found[[method]]
     what <- if (identical(columns, "*")) "rows or columns differ" else paste(columns, collapse = ", ")
@@ -148,21 +152,23 @@ describe <- function(found) {
 }
 
 # Stops on a missing bump, then on differences outside `allowed`; returns the differences.
-check <- function(stored, current, allowed) {
+check_against_fixture <- function(stored, current, allowed) {
   found <- differences(stored$rows, current$rows)
   missing_bump <- bump_needed(found, stored$versions, current$versions)
   if (length(missing_bump) > 0L) {
     stop(
       "Golden rows changed, bump needed: ", paste(missing_bump, collapse = ", "),
-      ". Raise the method's spec$version (R/methods/<name>/__init__.R); never regenerate the ",
-      "fixture to make the test pass.\n", paste(describe(found[missing_bump]), collapse = "\n"),
+      ". Raise the method's spec$version (R/methods/<name>/__init__.R), or, when the change is not in ",
+      "the method, the shared version that covers it (", paste(names(current$versions$shared), collapse = ", "),
+      "). Never regenerate the fixture to make the test pass.\n",
+      paste(format_differences(found[missing_bump]), collapse = "\n"),
       call. = FALSE
     )
   }
   unexpected <- not_allowed(found, allowed)
   if (length(unexpected) > 0L) {
     stop(
-      "Golden rows differ outside the allowed list:\n", paste(describe(unexpected), collapse = "\n"),
+      "Golden rows differ outside the allowed list:\n", paste(format_differences(unexpected), collapse = "\n"),
       "\nIf the change is intended, list it in `allowed` (method = columns, or \"*\").",
       call. = FALSE
     )
@@ -179,6 +185,16 @@ not_allowed <- function(found, allowed) {
   left[lengths(left) > 0L]
 }
 
+# Each version that changed, as "name old -> new" ("-" for a version only one side has).
+version_changes <- function(stored, current) {
+  old <- c(stored$methods, stored$shared)
+  new <- c(current$methods, current$shared)
+  show <- function(versions, name) if (name %in% names(versions)) as.character(versions[[name]]) else "-"
+  all_names <- union(names(old), names(new))
+  changed <- Filter(function(name) !identical(show(old, name), show(new, name)), all_names)
+  vapply(changed, function(name) paste0(name, " ", show(old, name), " -> ", show(new, name)), character(1L))
+}
+
 read_fixture <- function(experiment, fixture) {
   if (!file.exists(fixture)) {
     stop(
@@ -192,7 +208,7 @@ read_fixture <- function(experiment, fixture) {
 #' @export
 compare_golden <- function(experiment, allowed = list(), current = golden_run(experiment),
                            fixture = fixture_path(experiment)) {
-  check(read_fixture(experiment, fixture), current, allowed)
+  check_against_fixture(read_fixture(experiment, fixture), current, allowed)
 }
 
 #' @export
@@ -203,9 +219,16 @@ make_golden <- function(experiment, allowed = list(), current = golden_run(exper
     stop("make_golden() does not write the committed fixture while tests run.", call. = FALSE)
   }
   if (file.exists(fixture)) {
-    found <- check(readRDS(fixture), current, allowed)
+    stored <- read_fixture(experiment, fixture)
+    found <- check_against_fixture(stored, current, allowed)
     if (length(found) > 0L) {
-      message("make_golden('", experiment, "'): accepted differences:\n", paste(describe(found), collapse = "\n"))
+      message(
+        "make_golden('", experiment, "'): accepted differences:\n", paste(format_differences(found), collapse = "\n")
+      )
+    }
+    changed <- version_changes(stored$versions, current$versions)
+    if (length(changed) > 0L) {
+      message("make_golden('", experiment, "'): version changes: ", paste(changed, collapse = ", "))
     }
   }
   current$rows <- drop_ignored(current$rows)

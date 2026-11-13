@@ -42,6 +42,10 @@ _Avoid_: snapshot, reference output.
 `B = 2`, the run a golden fixture stores.
 _Avoid_: golden output, mini run.
 
+**Bump needed**: the failure of `compare_golden()` when a method's golden rows changed while its
+`version` and every shared version stayed the same; the fix is a version bump, never a new fixture.
+_Avoid_: version mismatch, stale version.
+
 **Method spec**: the list a method exports (`name`, `version`, `defaults`, `fit`, and optionally
 `applies`); `registry()` lists every method spec by name.
 _Avoid_: method object, method definition.
@@ -64,6 +68,11 @@ _Avoid_: design matrix, parameter table.
 **Settings**: the list an experiment's `settings()` returns; `method_settings` are the overrides
 of a method's `defaults`.
 _Avoid_: config, parameters, options.
+
+**Shared versions**: the versions that cover every method's rows: `generate$version`,
+`generate$data_schema_version`, `methods$results_schema_version` and
+`methods$convergence_status_version`. A bumped shared version explains changed golden rows.
+_Avoid_: global version, schema number.
 
 **Slow test**: a test that runs only with `RUN_SLOW_TESTS=true`, such as a Monte Carlo check; it
 starts with `skip_if_not_slow()`.

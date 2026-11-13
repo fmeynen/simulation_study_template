@@ -105,10 +105,11 @@ test_that("make_golden() refuses to regenerate over differences outside the allo
   expect_error(golden$make_golden("toy_two_arm", current = changed, fixture = fixture), "outside the allowed list")
   expect_no_error(compare(run, fixture))
 
-  expect_message(
-    golden$make_golden("toy_two_arm", allowed = list(welch_t = "estimate"), current = changed, fixture = fixture),
-    "welch_t: estimate"
+  messages <- testthat::capture_messages(
+    golden$make_golden("toy_two_arm", allowed = list(welch_t = "estimate"), current = changed, fixture = fixture)
   )
+  expect_match(messages, "welch_t: estimate", all = FALSE)
+  expect_match(messages, "version changes: welch_t 1 -> 2", all = FALSE)
   expect_no_error(compare(changed, fixture))
 })
 
@@ -130,4 +131,17 @@ test_that("the golden run covers the first two scenarios with B = 2", {
 
 test_that("make_golden() does not write the committed fixture while tests run", {
   expect_error(golden$make_golden("toy_two_arm", current = run), "while tests run")
+})
+
+test_that("equal infinite values and a method missing from the versions are handled", {
+  infinite <- run
+  infinite$rows$df[infinite$rows$method == "welch_t"] <- Inf
+  fixture <- temp_fixture()
+  make_quietly("toy_two_arm", current = infinite, fixture = fixture)
+
+  expect_no_error(compare(infinite, fixture))
+
+  unversioned <- shift_welch_t(infinite)
+  unversioned$versions$methods <- unversioned$versions$methods[c("wilcoxon", "iterative_fit")]
+  expect_error(compare(unversioned, fixture), "outside the allowed list.*welch_t: estimate")
 })

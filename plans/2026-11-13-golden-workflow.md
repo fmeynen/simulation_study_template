@@ -18,14 +18,14 @@ fixture. It catches unintended changes to results and missing version bumps.
   `methods$convergence_status_version`).
 - **Ignored columns**: timings (`time_seconds`, `*_seconds`), timestamps (`*_at`, and any
   `POSIXt`/`Date` column) and paths (`path`, `*_path`).
-- **Comparison**: per method, rows keyed by `scenario_id` and `replicate`. Numbers are equal
-  within a relative tolerance of 1e-8; `NA` must match `NA`. A method added, removed or with other
-  row keys is a difference of that method.
+- **Comparison**: per method, rows keyed by `scenario_id` and `replicate`. Doubles are equal
+  when `|a - b| <= 1e-8 * max(1, |b|)` (relative, absolute below 1); `NA`, `NaN` and `Inf` must
+  match. A method added, removed or with other row keys is a difference of that method.
 - **`allowed`**: a named list keyed by method; each entry is a character vector of result
   columns that may differ, or `"*"` for any difference of that method.
 - **Bump needed**: a method's rows changed, its version did not, and no shared version changed.
   This fails even when the difference is allowed: the fix is to bump the version.
-- **Version changes** alone are not differences; they are reported.
+- **Version changes** alone are not differences; `make_golden()` reports them.
 - **`make_golden(experiment, allowed = list())`**: when a fixture exists, runs the same check as
   `compare_golden()` with the same `allowed` and refuses to write when it fails. It refuses to
   write the committed fixture while tests run (`testthat::is_testing()`). It reports the
