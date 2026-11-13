@@ -1,0 +1,37 @@
+# Simulation study template
+
+A GitHub template repository for R simulation studies. It ships a small toy study (`toy_two_arm`)
+that runs end to end; you replace the toy parts with your own model and methods
+(see [NEW_PROJECT.md](NEW_PROJECT.md)).
+
+> Status: the folder layout exists; the modules, the toy study and the tests are not built yet.
+> The design is in [TEMPLATE_DESIGN.md](TEMPLATE_DESIGN.md).
+
+## The study
+
+_What question the study answers, the data-generating model and the methods compared._
+
+## Experiments
+
+| Experiment | Question | Smoke run | Full run |
+|---|---|---|---|
+| `toy_two_arm` (main) | How do Welch, Wilcoxon and an iterative estimator compare on skewed data? | _tbd_ | _tbd_ |
+
+## How to run
+
+```sh
+Rscript -e "renv::restore()"           # once, to install the pinned packages
+Rscript experiments/toy_two_arm.R      # full run
+Rscript tests/testthat.R               # fast tests
+```
+
+Smoke runs use `settings(smoke = TRUE)` and may be faster in serial, because starting a cluster
+costs a few seconds. Adding a value inside an existing scenario grid renumbers the scenarios and
+changes their random draws; add new grids at the end with `bind_grids()` instead.
+
+## Where the results are
+
+- `results/summaries/<experiment>/<run key>.csv` + `.json`: committed summaries of full runs.
+- `results/runs/`, `results/units/`, `data/generated/` and `results/index.sqlite`: local only.
+  The index cannot be rebuilt from the files, so back up `results/` as a whole, and keep it on a
+  local disk (not OneDrive or a network drive).
