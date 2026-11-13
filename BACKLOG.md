@@ -12,9 +12,13 @@ Open issues, known limitations and ideas, grouped by topic.
 - `box.path` from `.Rprofile` with Quarto renders in `reports/` and with PSOCK workers. Verified
   with renv active from tests and from experiment scripts run as `Rscript <file>` from the repo
   root (`tests/testthat/test-box-path.R`).
-- Whether `file.rename()` replaces an existing target on Windows, or needs a delete first.
 - SQLite locking on network or synced drives (OneDrive).
 - Index growth and lookup speed with tens of thousands of result units.
+
+## Verified
+
+- `file.rename()` replaces an existing target, so the store's atomic writes need no delete first
+  (verified on 2026-11-13 with R 4.6, Windows).
 
 ## Known limitations
 

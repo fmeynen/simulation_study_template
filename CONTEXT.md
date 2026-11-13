@@ -33,6 +33,11 @@ _Avoid_: study (the whole repo), script, simulation.
 "failure"`, `converged = FALSE`, `convergence_status = "error"`, the message in `error_message`.
 _Avoid_: error row, failed fit.
 
+**Manifest**: `manifest.rds` in a run folder: the run key, experiment, smoke flag, settings,
+versions, the units table (one row per scenario x method, with its method version, replicate and
+failure counts and run time), creation time and git commit.
+_Avoid_: metadata, run info, log.
+
 **Golden fixture**: `tests/testthat/fixtures/golden_<experiment>.rds`, the result rows of an
 experiment's golden run (no timings, timestamps or paths) and the method and shared versions; made
 only by `make_golden()`, checked by `compare_golden()`.
@@ -56,6 +61,20 @@ _Avoid_: repetition, iteration, simulation run.
 **Result row**: the output of a method on one replicate, with the fixed result columns
 (`methods$result_columns`).
 _Avoid_: result record, fit result.
+
+**Results root**: the folder all stored files go under: `SIM_RESULTS_ROOT` when set and not
+empty, otherwise `results/` in the repo root (`store$results_root()`). Tests point it at a
+temporary folder.
+_Avoid_: output folder, results dir.
+
+**Run folder**: `<results root>/runs/<experiment>/<run key>/`, holding the manifest,
+`combined.rds` (result rows and grid) and `aggregation.rds` of one run; local only.
+_Avoid_: run directory, run cache.
+
+**Run key**: the 16 hex characters that name a run: a hash of the settings (without `parallel`
+and `n_cores`) and the versions (requested methods, generator, schemas, aggregation, RNG
+scheme), from `store$run_key()`. The same settings and versions always give the same key.
+_Avoid_: run id, hash, cache key.
 
 **Scenario**: one row of the scenario grid: one combination of parameter values (`n`, `effect`,
 `distribution` in the toy study), identified by `scenario_id`.
@@ -89,6 +108,11 @@ _Avoid_: convergence criterion, termination rule.
 **Stream**: an L'Ecuyer-CMRG random-number stream; each scenario owns one per stage (generation,
 analysis), and replicate b uses its substream b.
 _Avoid_: seed (a seed is the single number `seed_base`).
+
+**Summary**: the CSV (the aggregation table) and JSON (settings, versions, run key, creation time,
+git commit) of a run under `<results root>/summaries/<experiment>/`, named by the run key; a smoke
+run's get the `_smoke` suffix. Full-run summaries are the only results committed to git.
+_Avoid_: report, results file, output.
 
 **Test decision**: the `reject` column of a result row (`p_value < alpha`); only rows with one
 count towards type I error and power.

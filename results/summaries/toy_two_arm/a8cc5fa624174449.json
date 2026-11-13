@@ -1,0 +1,113 @@
+{
+  "experiment": "toy_two_arm",
+  "run_key": "a8cc5fa624174449",
+  "smoke": false,
+  "settings": {
+    "name": "toy_two_arm",
+    "grid": [
+      {
+        "scenario_id": 1,
+        "n": 10,
+        "effect": 0,
+        "distribution": "normal"
+      },
+      {
+        "scenario_id": 2,
+        "n": 20,
+        "effect": 0,
+        "distribution": "normal"
+      },
+      {
+        "scenario_id": 3,
+        "n": 50,
+        "effect": 0,
+        "distribution": "normal"
+      },
+      {
+        "scenario_id": 4,
+        "n": 10,
+        "effect": 0.5,
+        "distribution": "normal"
+      },
+      {
+        "scenario_id": 5,
+        "n": 20,
+        "effect": 0.5,
+        "distribution": "normal"
+      },
+      {
+        "scenario_id": 6,
+        "n": 50,
+        "effect": 0.5,
+        "distribution": "normal"
+      },
+      {
+        "scenario_id": 7,
+        "n": 10,
+        "effect": 0,
+        "distribution": "lognormal"
+      },
+      {
+        "scenario_id": 8,
+        "n": 20,
+        "effect": 0,
+        "distribution": "lognormal"
+      },
+      {
+        "scenario_id": 9,
+        "n": 50,
+        "effect": 0,
+        "distribution": "lognormal"
+      },
+      {
+        "scenario_id": 10,
+        "n": 10,
+        "effect": 0.5,
+        "distribution": "lognormal"
+      },
+      {
+        "scenario_id": 11,
+        "n": 20,
+        "effect": 0.5,
+        "distribution": "lognormal"
+      },
+      {
+        "scenario_id": 12,
+        "n": 50,
+        "effect": 0.5,
+        "distribution": "lognormal"
+      },
+      {
+        "scenario_id": 13,
+        "n": 200,
+        "effect": 0,
+        "distribution": "lognormal"
+      }
+    ],
+    "B": 2000,
+    "seed_base": 261113,
+    "methods": ["welch_t", "wilcoxon", "iterative_fit"],
+    "method_settings": {
+      "iterative_fit": {
+        "max_iterations": 50
+      }
+    },
+    "alpha": 0.05,
+    "smoke": false
+  },
+  "versions": {
+    "methods": {
+      "welch_t": 1,
+      "wilcoxon": 1,
+      "iterative_fit": 1
+    },
+    "generator": 1,
+    "data_schema": 1,
+    "results_schema": 2,
+    "convergence_status": 1,
+    "aggregation": 1,
+    "rng_scheme": 1
+  },
+  "created_at": "2026-11-13T17:11:25+01:00",
+  "git_commit": "55a848ad4e13ece86a42b698f8995002b83cc971"
+}

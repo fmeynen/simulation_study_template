@@ -458,7 +458,7 @@ aggregation table) and `<run key>.json` (settings, versions, run key, creation t
 
 ### Verify when building
 
-- Whether `file.rename()` replaces an existing target on Windows, or needs a delete first.
+- Verified on 2026-11-13 (R 4.6, Windows): `file.rename()` replaces an existing target.
 - SQLite locking on network or synced drives (OneDrive), where locks can be unreliable; the
   README should say to keep `results/` on a local disk.
 - Index growth and lookup speed with tens of thousands of units.
