@@ -33,6 +33,15 @@ _Avoid_: study (the whole repo), script, simulation.
 "failure"`, `converged = FALSE`, `convergence_status = "error"`, the message in `error_message`.
 _Avoid_: error row, failed fit.
 
+**Golden fixture**: `tests/testthat/fixtures/golden_<experiment>.rds`, the result rows of an
+experiment's golden run (no timings, timestamps or paths) and the method and shared versions; made
+only by `make_golden()`, checked by `compare_golden()`.
+_Avoid_: snapshot, reference output.
+
+**Golden run**: an experiment run with its full `settings()` cut to the first two scenarios and
+`B = 2`, the run a golden fixture stores.
+_Avoid_: golden output, mini run.
+
 **Method spec**: the list a method exports (`name`, `version`, `defaults`, `fit`, and optionally
 `applies`); `registry()` lists every method spec by name.
 _Avoid_: method object, method definition.
