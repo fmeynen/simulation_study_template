@@ -305,10 +305,12 @@ There is no CI; agents and you run the same commands locally.
 **Golden workflow** (from RealiseD):
 
 1. A golden test fails after a change that should not affect results → fix the code.
-2. After an intended change: run `compare_golden(experiment, allowed = list(...))` with an explicit
-   list of the differences you expect; it fails on anything outside that list.
-3. Only then regenerate with `make_golden(experiment)` and list the differences and the reason in
-   the commit message. Never regenerate "to be safe".
+2. After an intended change: bump the version that covers it (the method's, or a shared one), then
+   run `compare_golden(experiment, allowed = list(...))` with an explicit list of the differences
+   you expect; it fails on anything outside that list.
+3. Only then regenerate with `make_golden(experiment, allowed = list(...))`, which repeats the
+   check with the same list and refuses to write when it fails, and list the differences and the
+   reason in the commit message. Never regenerate "to be safe".
 
 When a module is reorganised to hide more, old tests of its internals are replaced by interface
 tests and then deleted. Old and new tests are not both kept.

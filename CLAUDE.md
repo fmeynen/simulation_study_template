@@ -51,7 +51,8 @@ Run from the repo root.
 
 - New method: `R/methods/<name>/` + one registry line in `R/methods/__init__.R`; the contract test
   must pass.
-- New question: `experiments/<name>.R` + `tests/testthat/test-golden-<name>.R`.
+- New question: `experiments/<name>.R` + `tests/testthat/test-golden-<name>.R` + a fixture made
+  with `make_golden("<name>")` (`tests/testthat/fixtures/golden.R`).
 - External code: `reference/<source>/`, unchanged, with a `DIFFERENCES.md`.
 
 ## Agent skills
