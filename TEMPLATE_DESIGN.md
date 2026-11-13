@@ -195,7 +195,7 @@ spec <- list(
 Rules carried over from RealiseD:
 
 - **Fixed result columns.** Every method returns the same columns (keys, estimates, SE, df, test
-  decision, `interaction_alpha`, `converged`, `singular`, `warning_message`, `error_message`,
+  decision, `alpha`, `converged`, `singular`, `warning_message`, `error_message`,
   `time_seconds`, …); `NA` where a method has no value. The exact list is defined once, in
   `methods/`, and checked by the contract test.
 - **One `convergence_status`** per row with fixed precedence:

@@ -24,6 +24,12 @@ Open issues, known limitations and ideas, grouped by topic.
   styling and undo changes inside `box::use()`. A fix to look at: the box-aware styling functions
   in `box.linters`.
 
+- `commented_code_linter` flags interface-header lines that parse as R (`f(x) -> data.frame`,
+  `# Tests: tests/testthat/test-x.R`). Headers that have such lines are wrapped in
+  `# nolint start: commented_code_linter.` / `# nolint end`; the linter stays on elsewhere, since
+  commented-out code is dead code. The header example in TEMPLATE_DESIGN.md Section 4 does not show
+  the markers yet (found on 2026-11-13 with lintr 3.4.0).
+
 ## Ideas
 
 - Evaluate the `box.linters` package as a box-aware replacement for `object_usage_linter`, which is
