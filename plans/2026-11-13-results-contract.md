@@ -16,7 +16,8 @@ gates and the convergence-status precedence; aggregation gets convergence shares
 - **Warnings**: caught with `withCallingHandlers()` and muffled; their messages, joined with
   `"; "`, go into `warning_message` (`NA` without warnings). They are kept on failure rows too.
 - **Applicability gate**: a method spec may have `applies(data, settings) -> TRUE/FALSE`, checked
-  per replicate before `fit()`. Its threshold is an ordinary setting (`iterative_fit` has
+  per replicate before `fit()`, inside the error boundary (an error, or a value other than
+  `TRUE`/`FALSE`, gives a failure row). Its threshold is an ordinary setting (`iterative_fit` has
   `max_n`, default `Inf`). `FALSE` gives `status = "skipped_by_config"`,
   `convergence_status = "skipped"`, every value column `NA`.
 - **Convergence status**: `methods$convergence_statuses` holds, in order, `error`,
@@ -35,7 +36,9 @@ gates and the convergence-status precedence; aggregation gets convergence shares
   intercept and a treatment dummy the Huber equations split per arm, so this is the Huber
   regression estimate. Sandwich SE per arm, t reference with `n0 + n1 - 2` df. Stopping rule:
   the largest change in an arm's location is below `tolerance * scale`, within `max_iterations`;
-  otherwise `converged = FALSE` with a warning and the last iterate.
+  otherwise `converged = FALSE` with a warning and the last iterate. When no residual of an arm
+  lies within the Huber threshold the sandwich variance is undefined: `singular = TRUE`, the
+  estimate only.
 - **Experiment**: `toy_two_arm` runs all three methods, `iterative_fit` with `max_iterations = 50`.
 
 ## Tests (seams agreed with the user)

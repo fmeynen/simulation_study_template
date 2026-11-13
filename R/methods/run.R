@@ -51,14 +51,30 @@ check_values <- function(spec, values) {
   }
 }
 
-# Calls fit() inside the error boundary: list(values, error, warnings), with error NULL on
-# success. Warnings are muffled and kept, also when fit() then fails.
+# The gate is open when the spec has no applies() or applies() returns TRUE.
+gate_open <- function(spec, data, settings) {
+  if (is.null(spec$applies)) {
+    return(TRUE)
+  }
+  open <- spec$applies(data, settings)
+  if (!(isTRUE(open) || isFALSE(open))) {
+    stop("applies() must return TRUE or FALSE.", call. = FALSE)
+  }
+  open
+}
+
+# Runs the gate and fit() inside the error boundary: list(skipped, values, error, warnings), with
+# error NULL on success. Warnings are muffled and kept, also when the replicate then fails.
 call_fit <- function(spec, data, settings) {
   warnings <- character()
   outcome <- withCallingHandlers(
     tryCatch(
-      list(values = spec$fit(data, settings), error = NULL),
-      error = function(e) list(values = NULL, error = conditionMessage(e))
+      if (gate_open(spec, data, settings)) {
+        list(skipped = FALSE, values = spec$fit(data, settings), error = NULL)
+      } else {
+        list(skipped = TRUE, values = NULL, error = NULL)
+      },
+      error = function(e) list(skipped = FALSE, values = NULL, error = conditionMessage(e))
     ),
     warning = function(w) {
       warnings <<- c(warnings, conditionMessage(w))
@@ -82,47 +98,35 @@ convergence_status <- function(converged, singular, warned) {
   }
 }
 
-# A row for a replicate that a closed applicability gate skips: only keys and alpha.
-skipped_row <- function() {
-  row <- empty_row()
-  row$status <- "skipped_by_config"
-  row$convergence_status <- "skipped"
-  row
-}
-
-# The gate is open when the spec has no applies() or applies() returns TRUE.
-gate_open <- function(spec, data, settings) {
-  is.null(spec$applies) || isTRUE(spec$applies(data, settings))
-}
-
+# One result row: a skipped row (keys and alpha only), a failure row or the fit's values.
 run_replicate <- function(spec, data, settings) {
-  row <- if (gate_open(spec, data, settings)) fit_replicate(spec, data, settings) else skipped_row()
+  start <- proc.time()[["elapsed"]]
+  outcome <- call_fit(spec, data, settings)
+  row <- empty_row()
+  if (outcome$skipped) {
+    row$status <- "skipped_by_config"
+    row$convergence_status <- "skipped"
+  } else {
+    if (is.null(outcome$error)) {
+      check_values(spec, outcome$values)
+      for (name in names(outcome$values)) {
+        row[[name]] <- as.vector(outcome$values[[name]], mode = result_columns[[name]])
+      }
+      row$status <- "success"
+      row$convergence_status <- convergence_status(row$converged, row$singular, length(outcome$warnings) > 0L)
+    } else {
+      row$status <- "failure"
+      row$converged <- FALSE
+      row$convergence_status <- "error"
+      row$error_message <- outcome$error
+    }
+    row$time_seconds <- proc.time()[["elapsed"]] - start
+  }
+  if (length(outcome$warnings) > 0L) row$warning_message <- paste(outcome$warnings, collapse = "; ")
   row$scenario_id <- data$scenario_id[1L]
   row$replicate <- data$replicate[1L]
   row$method <- spec$name
   row$alpha <- settings$alpha
-  row
-}
-
-fit_replicate <- function(spec, data, settings) {
-  start <- proc.time()[["elapsed"]]
-  outcome <- call_fit(spec, data, settings)
-  row <- empty_row()
-  if (is.null(outcome$error)) {
-    check_values(spec, outcome$values)
-    for (name in names(outcome$values)) {
-      row[[name]] <- as.vector(outcome$values[[name]], mode = result_columns[[name]])
-    }
-    row$status <- "success"
-    row$convergence_status <- convergence_status(row$converged, row$singular, length(outcome$warnings) > 0L)
-  } else {
-    row$status <- "failure"
-    row$converged <- FALSE
-    row$convergence_status <- "error"
-    row$error_message <- outcome$error
-  }
-  if (length(outcome$warnings) > 0L) row$warning_message <- paste(outcome$warnings, collapse = "; ")
-  row$time_seconds <- proc.time()[["elapsed"]] - start
   row
 }
 

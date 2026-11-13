@@ -21,11 +21,15 @@ _Avoid_: fit status, convergence flag.
 status; per scenario x method they sum to 1.
 _Avoid_: convergence rates, convergence proportions.
 
+**Error boundary**: the one `tryCatch()` per replicate in `run_method()` around the gate and
+`fit()`; an error inside it gives a failure row and the other replicates carry on.
+_Avoid_: error handler, try block.
+
 **Experiment**: one file `experiments/<name>.R` holding a `settings()` function and one guarded call
 to `pipeline$run_experiment()`; it answers one question.
 _Avoid_: study (the whole repo), script, simulation.
 
-**Failure row**: the result row of a replicate whose `fit()` raised an error: `status =
+**Failure row**: the result row of a replicate whose gate or `fit()` raised an error: `status =
 "failure"`, `converged = FALSE`, `convergence_status = "error"`, the message in `error_message`.
 _Avoid_: error row, failed fit.
 
@@ -60,9 +64,17 @@ _Avoid_: long test, heavy test.
 works end to end.
 _Avoid_: test run, quick run, dry run.
 
+**Stopping rule**: the condition under which a method counts its fit as converged; each method
+states it in its header (closed-form methods always converge).
+_Avoid_: convergence criterion, termination rule.
+
 **Stream**: an L'Ecuyer-CMRG random-number stream; each scenario owns one per stage (generation,
 analysis), and replicate b uses its substream b.
 _Avoid_: seed (a seed is the single number `seed_base`).
+
+**Test decision**: the `reject` column of a result row (`p_value < alpha`); only rows with one
+count towards type I error and power.
+_Avoid_: test result, significance.
 
 **True effect**: the `effect` column of a scenario, the location shift of the treatment arm; the
 target of bias, MSE and coverage.

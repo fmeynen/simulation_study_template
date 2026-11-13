@@ -23,7 +23,8 @@
 #             ci_upper, p_value, reject, converged, singular. data holds one replicate;
 #             settings are the defaults merged with the overrides, plus settings$alpha.
 #   applies   optional applicability gate: function(data, settings) -> TRUE or FALSE, called per
-#             replicate before fit(). FALSE skips the replicate. Its threshold is a setting.
+#             replicate before fit(), inside the error boundary. FALSE skips the replicate; an
+#             error or any other value gives a failure row. Its threshold is a setting.
 #
 # Status of a row: "success" (fit() returned), "failure" (fit() raised an error) or
 #   "skipped_by_config" (the gate was closed; fit() did not run).
@@ -37,10 +38,11 @@
 #   - Every row has exactly result_columns, in that order and with those types; NA where the
 #     method has no value.
 #   - alpha is recorded on every row; a method never sets its own alpha.
-#   - One error boundary per replicate: an error in fit() gives a failure row (converged FALSE,
+#   - One error boundary per replicate: an error in applies() or fit() gives a failure row (converged FALSE,
 #     the message in error_message, value columns NA) and the other replicates carry on.
 #   - Warnings from fit() are muffled and kept in warning_message, joined with "; " (NA if none).
-#   - time_seconds is the run time of fit(); NA on skipped rows.
+#   - time_seconds is the run time of the replicate (gate, fit() and building its row); NA on
+#     skipped rows.
 # Errors:
 #   - Stops on a method name that is not registered, listing the registered names.
 #   - Stops on override names that are not in the method's defaults, and on an alpha setting.

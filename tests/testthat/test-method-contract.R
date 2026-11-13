@@ -261,3 +261,39 @@ for (name in names(methods$registry())) {
     expect_lt(rate, 0.065)
   })
 }
+
+test_that("an error in the gate, or a gate that is not TRUE or FALSE, gives a failure row", {
+  spec <- scaled_spec
+  spec$applies <- function(data, settings) if (data$replicate[1L] == 1L) stop("gate broke") else NA
+
+  rows <- methods$run_method(spec, contract_data(B = 2L), settings = list(), alpha = 0.05)
+
+  expect_identical(rows$status, c("failure", "failure"))
+  expect_identical(rows$error_message[1L], "gate broke")
+  expect_match(rows$error_message[2L], "applies() must return TRUE or FALSE", fixed = TRUE)
+})
+
+test_that("iterative_fit is singular when no residual of an arm is within the Huber threshold", {
+  # Control residuals are -10 and 10; the pooled MAD is 1.4826 * 2, so k * scale is about 4.
+  data <- data.frame(
+    scenario_id = 1L, replicate = 1L,
+    arm = c("control", "control", rep("treatment", 7L)),
+    y = c(-10, 10, 1:7)
+  )
+
+  rows <- methods$run_method("iterative_fit", data, settings = list(), alpha = 0.05)
+
+  expect_true(rows$singular)
+  expect_identical(rows$convergence_status, "converged_singular")
+  expect_equal(rows$estimate, 4)
+  expect_true(all(is.na(rows[, c("se", "ci_lower", "ci_upper", "p_value", "reject")])))
+})
+
+test_that("iterative_fit gives a failure row that names the problem when an arm is empty", {
+  data <- data.frame(scenario_id = 1L, replicate = 1L, arm = "control", y = c(1, 2, 3))
+
+  rows <- methods$run_method("iterative_fit", data, settings = list(), alpha = 0.05)
+
+  expect_identical(rows$status, "failure")
+  expect_match(rows$error_message, "both arms")
+})
