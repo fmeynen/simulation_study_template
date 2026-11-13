@@ -1,0 +1,24 @@
+# R and RStudio
+.Rproj.user/
+.Rhistory
+.RData
+.Ruserdata
+
+# Quarto
+/.quarto/
+reports/**/*_files/
+reports/**/*.html
+
+# Stored data and results (Section 9 of TEMPLATE_DESIGN.md).
+# Ignore everything under data/ and results/, keep the folder structure (.gitkeep),
+# keep the small fixed test inputs and the committed full-run summaries.
+/data/**
+!/data/**/
+!/data/**/.gitkeep
+!/data/test/**
+
+/results/**
+!/results/**/
+!/results/**/.gitkeep
+!/results/summaries/**
+/results/summaries/**/*_smoke.*
