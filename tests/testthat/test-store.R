@@ -47,13 +47,6 @@ save_inputs <- function(inputs) {
   store$save_run(inputs$settings, inputs$versions, inputs$units, inputs$results, inputs$aggregation)
 }
 
-# Points the store at a fresh temporary results root for the calling test.
-local_results_root <- function(env = parent.frame()) {
-  root <- withr::local_tempdir(.local_envir = env)
-  withr::local_envvar(SIM_RESULTS_ROOT = root, .local_envir = env)
-  root
-}
-
 # Run key ------------------------------------------------------------------------------------
 
 test_that("the run key is pinned for a fixed input", {

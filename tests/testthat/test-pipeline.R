@@ -1,4 +1,4 @@
-box::use(R/pipeline, R/scenarios, R/methods)
+box::use(R/pipeline, R/scenarios, R/methods, R/store)
 
 toy_settings <- function(grid = scenarios$build_grid(n = c(5, 8), effect = c(0, 1), distribution = "normal"),
                          B = 3L, seed_base = 123L) {
@@ -13,7 +13,9 @@ toy_settings <- function(grid = scenarios$build_grid(n = c(5, 8), effect = c(0, 
   )
 }
 
-run_quietly <- function(settings) {
+# Runs quietly, saving to a fresh temporary results root that lasts for the calling test.
+run_quietly <- function(settings, env = parent.frame()) {
+  local_results_root(env)
   suppressMessages(pipeline$run_experiment(settings))
 }
 
@@ -72,6 +74,7 @@ test_that("run_experiment() leaves the caller's RNG state unchanged", {
 })
 
 test_that("run_experiment() reports progress and ends with the aggregation table", {
+  local_results_root()
   expect_message(pipeline$run_experiment(toy_settings()), "type_i_error")
 })
 
@@ -87,4 +90,92 @@ test_that("run_experiment() stops on missing or unknown settings and unregistere
   settings <- toy_settings()
   settings$method_settings <- list(wilcox = list())
   expect_error(run_quietly(settings), "method_settings.*'wilcox'")
+})
+
+test_that("run_experiment() stops on a smoke setting that is not TRUE or FALSE", {
+  for (smoke in list(NA, "yes", c(TRUE, FALSE), 1)) {
+    expect_error(run_quietly(c(toy_settings(), list(smoke = smoke))), "'smoke' must be TRUE or FALSE")
+  }
+})
+
+# Saving the run ----------------------------------------------------------------------------
+
+test_that("the handle points at the run folder and the summary under the results root", {
+  root <- local_results_root()
+  run <- suppressMessages(pipeline$run_experiment(toy_settings()))
+
+  expect_named(run, c("experiment", "run_key", "run_dir", "summary_csv", "summary_json", "results", "aggregation"))
+  expect_identical(run$experiment, "pipeline_test")
+  expect_match(run$run_key, "^[0-9a-f]{16}$")
+  expect_identical(run$run_dir, file.path(root, "runs", "pipeline_test", run$run_key))
+  expect_true(dir.exists(run$run_dir))
+  expect_true(file.exists(run$summary_csv))
+  expect_true(file.exists(run$summary_json))
+  expect_identical(run$summary_csv, file.path(root, "summaries", "pipeline_test", paste0(run$run_key, ".csv")))
+})
+
+test_that("the progress messages name the run key and the run folder", {
+  local_results_root()
+  messages <- character()
+  run <- withCallingHandlers(
+    pipeline$run_experiment(toy_settings()),
+    message = function(m) {
+      messages <<- c(messages, conditionMessage(m))
+      invokeRestart("muffleMessage")
+    }
+  )
+
+  last <- messages[[length(messages)]]
+  expect_match(last, run$run_key, fixed = TRUE)
+  expect_match(last, run$run_dir, fixed = TRUE)
+})
+
+test_that("store$load_run() gives back the results, the aggregation and a manifest with the units", {
+  settings <- toy_settings()
+  settings$methods <- c("welch_t", "wilcoxon")
+  run <- run_quietly(settings)
+
+  loaded <- store$load_run(run$experiment, run$run_key)
+  expect_identical(loaded$combined$results, run$results)
+  expect_identical(loaded$combined$grid, settings$grid)
+  expect_identical(loaded$aggregation, run$aggregation)
+
+  units <- loaded$manifest$units
+  expect_named(
+    units, c("scenario_id", "method", "method_version", "status", "n_replicates", "n_failures", "time_seconds")
+  )
+  expect_identical(nrow(units), 4L * 2L)
+  expect_identical(unique(units[c("scenario_id", "method")]), units[c("scenario_id", "method")])
+  expect_setequal(paste(units$scenario_id, units$method), paste(rep(1:4, each = 2L), c("welch_t", "wilcoxon")))
+  expect_identical(units$status, rep("success", 8L))
+  expect_identical(units$n_replicates, rep(3L, 8L))
+  expect_identical(units$n_failures, rep(0L, 8L))
+  expect_true(all(units$time_seconds >= 0))
+})
+
+test_that("the versions in the manifest hold the requested methods' versions only", {
+  settings <- toy_settings()
+  settings$methods <- c("wilcoxon", "welch_t")
+  run <- run_quietly(settings)
+
+  versions <- store$load_run(run$experiment, run$run_key)$manifest$versions
+  expect_named(
+    versions,
+    c("methods", "generator", "data_schema", "results_schema", "convergence_status", "aggregation", "rng_scheme")
+  )
+  specs <- methods$registry()
+  expect_identical(versions$methods, list(wilcoxon = specs$wilcoxon$version, welch_t = specs$welch_t$version))
+  expect_identical(versions$rng_scheme, pipeline$rng_scheme_version)
+  expect_identical(store$run_key(settings, versions), run$run_key)
+})
+
+test_that("smoke and full settings give different run keys, and only smoke summaries get _smoke", {
+  full <- run_quietly(c(toy_settings(), list(smoke = FALSE)))
+  smoke <- run_quietly(c(toy_settings(), list(smoke = TRUE)))
+
+  expect_false(identical(full$run_key, smoke$run_key))
+  expect_identical(basename(smoke$summary_csv), paste0(smoke$run_key, "_smoke.csv"))
+  expect_identical(basename(smoke$summary_json), paste0(smoke$run_key, "_smoke.json"))
+  expect_identical(basename(full$summary_csv), paste0(full$run_key, ".csv"))
+  expect_identical(store$load_run(smoke$experiment, smoke$run_key)$manifest$smoke, TRUE)
 })

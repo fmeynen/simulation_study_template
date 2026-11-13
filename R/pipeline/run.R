@@ -1,16 +1,17 @@
 # run_experiment(): checks the settings, then generates, analyses and aggregates, one scenario
-# at a time, in serial and in memory.
+# at a time, in serial; saves the run through the store and returns its handle.
 
 box::use(
   R/aggregate,
   R/generate,
   R/methods,
   R/scenarios,
-  ./rng[replicate_states],
+  R/store,
+  ./rng[replicate_states, rng_scheme_version],
 )
 
 required_settings <- c("name", "grid", "B", "seed_base", "methods", "alpha")
-optional_settings <- c("method_settings")
+optional_settings <- c("method_settings", "smoke")
 
 quote_names <- function(x) {
   paste0("'", x, "'", collapse = ", ")
@@ -39,6 +40,9 @@ check_settings <- function(settings) {
   if (!is.numeric(alpha) || length(alpha) != 1L || !(alpha > 0 && alpha < 1)) {
     stop("Setting 'alpha' must be one number between 0 and 1.", call. = FALSE)
   }
+  if ("smoke" %in% names(settings) && !(isTRUE(settings$smoke) || isFALSE(settings$smoke))) {
+    stop("Setting 'smoke' must be TRUE or FALSE.", call. = FALSE)
+  }
   unregistered <- setdiff(settings$methods, names(methods$registry()))
   if (length(unregistered) > 0L) {
     stop(
@@ -53,35 +57,72 @@ check_settings <- function(settings) {
   }
 }
 
+# The versions in the run key: those of the requested methods only, so registering a new method
+# changes no existing key.
+run_versions <- function(settings) {
+  specs <- methods$registry()[settings$methods]
+  list(
+    methods = lapply(specs, function(spec) spec$version),
+    generator = generate$version,
+    data_schema = generate$data_schema_version,
+    results_schema = methods$results_schema_version,
+    convergence_status = methods$convergence_status_version,
+    aggregation = aggregate$aggregation_version,
+    rng_scheme = rng_scheme_version
+  )
+}
+
+# The result rows of one scenario and its units table (one row per method).
 run_scenario <- function(scenario, settings) {
   B <- as.integer(settings$B)
   states <- replicate_states(settings$seed_base, scenario$scenario_id, "generation", B)
   data <- generate$generate_scenario(scenario, B, states)
-  rows <- lapply(settings$methods, function(method) {
+  specs <- methods$registry()
+  parts <- lapply(settings$methods, function(method) {
     overrides <- settings$method_settings[[method]]
-    methods$run_method(method, data, if (is.null(overrides)) list() else overrides, settings$alpha)
+    start <- proc.time()[["elapsed"]]
+    rows <- methods$run_method(method, data, if (is.null(overrides)) list() else overrides, settings$alpha)
+    elapsed <- proc.time()[["elapsed"]] - start
+    unit <- data.frame(
+      scenario_id = as.integer(scenario$scenario_id),
+      method = method,
+      method_version = as.integer(specs[[method]]$version),
+      status = "success",
+      n_replicates = nrow(rows),
+      n_failures = sum(rows$status == "failure"),
+      time_seconds = elapsed
+    )
+    list(rows = rows, unit = unit)
   })
-  do.call(rbind, rows)
+  list(
+    rows = do.call(rbind, lapply(parts, `[[`, "rows")),
+    units = do.call(rbind, lapply(parts, `[[`, "unit"))
+  )
 }
 
 run_experiment <- function(settings) {
   check_settings(settings)
   grid <- settings$grid
   scenarios$validate_grid(grid)
+  versions <- run_versions(settings)
 
   n_scenarios <- nrow(grid)
-  results <- vector("list", n_scenarios)
+  parts <- vector("list", n_scenarios)
   for (i in seq_len(n_scenarios)) {
     message(settings$name, ": scenario ", i, "/", n_scenarios, " (scenario_id ", grid$scenario_id[i], ")")
-    results[[i]] <- run_scenario(grid[i, ], settings)
+    parts[[i]] <- run_scenario(grid[i, ], settings)
   }
-  results <- do.call(rbind, results)
+  results <- do.call(rbind, lapply(parts, `[[`, "rows"))
   rownames(results) <- NULL
+  units <- do.call(rbind, lapply(parts, `[[`, "units"))
+  rownames(units) <- NULL
 
   aggregation <- aggregate$aggregate_results(results, grid, settings$alpha)
+  saved <- store$save_run(settings, versions, units, results, aggregation)
   message(
     settings$name, ": done, ", n_scenarios, " scenario(s) x ", length(settings$methods), " method(s), B = ",
-    settings$B, ". Aggregation table:\n", paste(utils::capture.output(print(aggregation)), collapse = "\n")
+    settings$B, ". Run key ", saved$run_key, ", run folder ", saved$run_dir, ". Aggregation table:\n",
+    paste(utils::capture.output(print(aggregation)), collapse = "\n")
   )
-  invisible(list(results = results, aggregation = aggregation))
+  invisible(c(saved, list(results = results, aggregation = aggregation)))
 }

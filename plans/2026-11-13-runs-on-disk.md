@@ -30,7 +30,9 @@ Section 9, "Runs and summaries").
   `rng_scheme_version` (1). The aggregation settings (`alpha`) are part of the settings. Only the
   requested methods count, so registering a new method changes no existing key.
 - **Smoke flag**: `settings()` gets an optional setting `smoke` (`TRUE`/`FALSE`; absent means
-  `FALSE`). It is part of the key, and the summary of a smoke run gets the `_smoke` suffix.
+  `FALSE` for the suffix). It is part of the key, and the summary of a smoke run gets the
+  `_smoke` suffix. An absent `smoke` and `smoke = FALSE` give different keys (the store drops
+  only `NULL` settings); experiments always set it, so this does not matter in practice.
 - **Run folder** `<root>/runs/<experiment>/<run key>/`:
   - `manifest.rds`: `list(run_key, experiment, smoke, settings, versions, units, created_at,
     git_commit)`; `units` has one row per scenario x method: `scenario_id`, `method`,
@@ -52,6 +54,6 @@ Section 9, "Runs and summaries").
 ## Work items
 
 - [x] Store module `R/store/` + `tests/testthat/test-store.R`
-- [ ] Pipeline writes the run (`R/pipeline/`), experiment `smoke` setting, pipeline and experiment
+- [x] Pipeline writes the run (`R/pipeline/`), experiment `smoke` setting, pipeline and experiment
       tests, docs (headers, `CONTEXT.md`, `BACKLOG.md`, `dependencies.R`)
 - [ ] Full run of `toy_two_arm`; commit its summary

@@ -26,3 +26,6 @@ replicate_states <- function(seed_base, scenario_id, stage, B) {
   }
   states
 }
+
+# Raise by one when a change to the scheme above alters which draws a replicate gets.
+rng_scheme_version <- 1L

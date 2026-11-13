@@ -18,7 +18,8 @@ settings <- function(smoke = FALSE) {
     seed_base = 261113L,
     methods = c("welch_t", "wilcoxon", "iterative_fit"),
     method_settings = list(iterative_fit = list(max_iterations = 50L)),
-    alpha = 0.05
+    alpha = 0.05,
+    smoke = smoke
   )
 }
 
