@@ -1,0 +1,10 @@
+linters: lintr::linters_with_defaults(
+    line_length_linter = lintr::line_length_linter(120L),
+    assignment_linter = lintr::assignment_linter(operator = c("<-", "->", "=")),
+    object_name_linter = lintr::object_name_linter(
+      styles = c("snake_case", "symbols"),
+      regexes = c(statistical_notation = "^([a-z0-9]+|[A-Z]+[a-z0-9]*)(_([a-z0-9]+|[A-Z]+[a-z0-9]*))*$")
+    ),
+    object_usage_linter = NULL
+  )
+encoding: "UTF-8"
