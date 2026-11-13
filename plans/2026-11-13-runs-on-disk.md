@@ -56,4 +56,4 @@ Section 9, "Runs and summaries").
 - [x] Store module `R/store/` + `tests/testthat/test-store.R`
 - [x] Pipeline writes the run (`R/pipeline/`), experiment `smoke` setting, pipeline and experiment
       tests, docs (headers, `CONTEXT.md`, `BACKLOG.md`, `dependencies.R`)
-- [ ] Full run of `toy_two_arm`; commit its summary
+- [x] Full run of `toy_two_arm`; commit its summary
