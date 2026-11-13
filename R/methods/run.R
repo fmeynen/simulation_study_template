@@ -30,9 +30,9 @@ empty_row <- function() {
   as.data.frame(row, stringsAsFactors = FALSE)
 }
 
-fit_replicate <- function(spec, data, settings) {
-  start <- proc.time()[["elapsed"]]
-  values <- spec$fit(data, settings)
+# The fit outputs, checked against the contract. A broken contract is a bug in the method, so it
+# stops run_method() instead of becoming a failure row.
+check_values <- function(spec, values) {
   unknown <- setdiff(names(values), fit_outputs)
   if (length(unknown) > 0L) {
     stop(
@@ -41,7 +41,6 @@ fit_replicate <- function(spec, data, settings) {
       call. = FALSE
     )
   }
-  row <- empty_row()
   for (name in names(values)) {
     if (length(values[[name]]) != 1L) {
       stop("Fit output '", name, "' from method '", spec$name, "' must be one value, not ",
@@ -49,15 +48,85 @@ fit_replicate <- function(spec, data, settings) {
         call. = FALSE
       )
     }
-    row[[name]] <- as.vector(values[[name]], mode = result_columns[[name]])
   }
+}
+
+# The gate is open when the spec has no applies() or applies() returns TRUE.
+gate_open <- function(spec, data, settings) {
+  if (is.null(spec$applies)) {
+    return(TRUE)
+  }
+  open <- spec$applies(data, settings)
+  if (!(isTRUE(open) || isFALSE(open))) {
+    stop("applies() must return TRUE or FALSE.", call. = FALSE)
+  }
+  open
+}
+
+# Runs the gate and fit() inside the error boundary: list(skipped, values, error, warnings), with
+# error NULL on success. Warnings are muffled and kept, also when the replicate then fails.
+call_fit <- function(spec, data, settings) {
+  warnings <- character()
+  outcome <- withCallingHandlers(
+    tryCatch(
+      if (gate_open(spec, data, settings)) {
+        list(skipped = FALSE, values = spec$fit(data, settings), error = NULL)
+      } else {
+        list(skipped = TRUE, values = NULL, error = NULL)
+      },
+      error = function(e) list(skipped = FALSE, values = NULL, error = conditionMessage(e))
+    ),
+    warning = function(w) {
+      warnings <<- c(warnings, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    }
+  )
+  outcome$warnings <- warnings
+  outcome
+}
+
+# The precedence of a row that ran without error. NA in converged or singular is no claim.
+convergence_status <- function(converged, singular, warned) {
+  if (isFALSE(converged)) {
+    "not_converged"
+  } else if (isTRUE(singular)) {
+    "converged_singular"
+  } else if (warned) {
+    "converged_warning"
+  } else {
+    "converged_ok"
+  }
+}
+
+# One result row: a skipped row (keys and alpha only), a failure row or the fit's values.
+run_replicate <- function(spec, data, settings) {
+  start <- proc.time()[["elapsed"]]
+  outcome <- call_fit(spec, data, settings)
+  row <- empty_row()
+  if (outcome$skipped) {
+    row$status <- "skipped_by_config"
+    row$convergence_status <- "skipped"
+  } else {
+    if (is.null(outcome$error)) {
+      check_values(spec, outcome$values)
+      for (name in names(outcome$values)) {
+        row[[name]] <- as.vector(outcome$values[[name]], mode = result_columns[[name]])
+      }
+      row$status <- "success"
+      row$convergence_status <- convergence_status(row$converged, row$singular, length(outcome$warnings) > 0L)
+    } else {
+      row$status <- "failure"
+      row$converged <- FALSE
+      row$convergence_status <- "error"
+      row$error_message <- outcome$error
+    }
+    row$time_seconds <- proc.time()[["elapsed"]] - start
+  }
+  if (length(outcome$warnings) > 0L) row$warning_message <- paste(outcome$warnings, collapse = "; ")
   row$scenario_id <- data$scenario_id[1L]
   row$replicate <- data$replicate[1L]
   row$method <- spec$name
   row$alpha <- settings$alpha
-  row$status <- "success"
-  row$convergence_status <- "converged_ok"
-  row$time_seconds <- proc.time()[["elapsed"]] - start
   row
 }
 
@@ -65,7 +134,7 @@ run_spec <- function(spec, data, settings, alpha) {
   settings <- resolve_settings(spec, settings)
   settings$alpha <- alpha
   replicates <- split(data, data$replicate)
-  rows <- do.call(rbind, lapply(replicates, function(replicate) fit_replicate(spec, replicate, settings)))
+  rows <- do.call(rbind, lapply(replicates, function(replicate) run_replicate(spec, replicate, settings)))
   rownames(rows) <- NULL
   rows
 }

@@ -37,5 +37,12 @@ test_that("an experiment run as a script with smoke settings reports the aggrega
 
   expect_null(attr(output, "status"))
   expect_true(any(grepl("type_i_error", output, fixed = TRUE)))
-  expect_true(any(grepl("aggregation rows: 2", output, fixed = TRUE)))
+  expect_true(any(grepl("aggregation rows: 6", output, fixed = TRUE)))
+})
+
+test_that("toy_two_arm runs welch_t, wilcoxon and iterative_fit", {
+  env <- new.env()
+  source(experiment_file, local = env)
+
+  expect_identical(env$settings()$methods, c("welch_t", "wilcoxon", "iterative_fit"))
 })

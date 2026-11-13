@@ -1,9 +1,11 @@
-box::use(R/aggregate, R/scenarios)
+box::use(R/aggregate, R/methods, R/scenarios)
 
 # Scenario 1 has effect 0 (null), scenario 2 has effect 1.
 toy_grid <- scenarios$build_grid(n = 10, effect = c(0, 1), distribution = "normal")
 
-result_rows <- function(scenario_id, estimate, ci_lower, ci_upper, reject, status = "success", alpha = 0.05) {
+result_rows <- function(scenario_id, estimate, ci_lower, ci_upper, reject, status = "success", alpha = 0.05,
+                        convergence_status = ifelse(status == "failure", "error", "converged_ok"),
+                        time_seconds = 0.5) {
   data.frame(
     scenario_id = as.integer(scenario_id),
     replicate = seq_along(estimate),
@@ -13,7 +15,9 @@ result_rows <- function(scenario_id, estimate, ci_lower, ci_upper, reject, statu
     ci_upper = ci_upper,
     reject = reject,
     alpha = alpha,
-    status = status
+    status = status,
+    convergence_status = convergence_status,
+    time_seconds = time_seconds
   )
 }
 
@@ -81,5 +85,59 @@ test_that("aggregate_results() stops when required columns are missing, naming t
     aggregate$aggregate_results(hand_built[, setdiff(names(hand_built), c("reject", "status"))], toy_grid, 0.05),
     "'reject', 'status'"
   )
+  expect_error(
+    aggregate$aggregate_results(hand_built[, setdiff(names(hand_built), "convergence_status")], toy_grid, 0.05),
+    "'convergence_status'"
+  )
   expect_error(aggregate$aggregate_results(hand_built, toy_grid[, -3L], 0.05), "'effect'")
+})
+
+share_columns <- paste0("prop_", methods$convergence_statuses)
+
+# Scenario 1, six rows: one of each convergence status. The skipped row has no values or time.
+one_of_each <- result_rows(1L,
+  estimate = c(NA, 0.2, 0.4, -0.2, 0, NA), ci_lower = c(NA, -1, -1, -1, -1, NA),
+  ci_upper = c(NA, 1, 1, 1, 1, NA), reject = c(NA, TRUE, FALSE, FALSE, TRUE, NA),
+  status = c("failure", rep("success", 4L), "skipped_by_config"),
+  convergence_status = methods$convergence_statuses,
+  time_seconds = c(0.1, 0.2, 0.3, 0.4, 0.5, NA)
+)
+
+test_that("convergence shares are per status and sum to 1 over every row", {
+  aggregation <- aggregate$aggregate_results(one_of_each, toy_grid, alpha = 0.05)
+
+  shares <- unlist(aggregation[1L, share_columns])
+  expect_equal(unname(shares), rep(1 / 6, 6L))
+  expect_equal(sum(shares), 1)
+
+  aggregation <- aggregate$aggregate_results(hand_built, toy_grid, alpha = 0.05)
+  expect_equal(aggregation$prop_error, c(0, 1 / 3))
+  expect_equal(aggregation$prop_converged_ok, c(1, 2 / 3))
+  expect_equal(rowSums(aggregation[, share_columns]), c(1, 1))
+})
+
+test_that("failure and skipped rows are left out of rates and estimate metrics", {
+  aggregation <- aggregate$aggregate_results(one_of_each, toy_grid, alpha = 0.05)
+
+  expect_identical(aggregation$n_replicates, 6L)
+  expect_equal(aggregation$type_i_error, 2 / 4)
+  expect_equal(aggregation$bias, 0.1)
+})
+
+test_that("mean_time_seconds is the mean run time of the rows that ran", {
+  aggregation <- aggregate$aggregate_results(one_of_each, toy_grid, alpha = 0.05)
+
+  expect_equal(aggregation$mean_time_seconds, 0.3)
+})
+
+test_that("aggregate exports an integer aggregation version", {
+  expect_type(aggregate$aggregation_version, "integer")
+  expect_length(aggregate$aggregation_version, 1L)
+})
+
+test_that("aggregate_results() stops on a convergence_status outside methods$convergence_statuses", {
+  rows <- one_of_each
+  rows$convergence_status[2L] <- "diverged"
+
+  expect_error(aggregate$aggregate_results(rows, toy_grid, 0.05), "'diverged'")
 })

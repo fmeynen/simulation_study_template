@@ -1,7 +1,7 @@
 # Experiment: toy_two_arm
-# Question: how does Welch's t-test do on normal and skewed (lognormal) data? (The wilcoxon and
-#   iterative_fit methods join in issue #4.)
-# Expected run time: smoke ~1 s; full ~1 min on a Windows laptop (serial).
+# Question: how do Welch's t-test, the Wilcoxon rank-sum test and a Huber M-estimate of the shift
+#   (iterative_fit) do on normal and skewed (lognormal) data?
+# Expected run time: smoke ~5 s; full ~3 min on a Windows laptop (serial).
 
 box::use(R/scenarios, R/pipeline)
 
@@ -16,8 +16,8 @@ settings <- function(smoke = FALSE) {
     grid = grid,
     B = if (smoke) 3L else 2000L,
     seed_base = 261113L,
-    methods = "welch_t",
-    method_settings = list(),
+    methods = c("welch_t", "wilcoxon", "iterative_fit"),
+    method_settings = list(iterative_fit = list(max_iterations = 50L)),
     alpha = 0.05
   )
 }
