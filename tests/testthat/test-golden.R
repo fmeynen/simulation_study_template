@@ -2,7 +2,7 @@
 # with a golden run of the study experiment (helper-study.R) changed by hand and a temporary
 # fixture.
 
-box::use(tests/testthat/fixtures/golden)
+box::use(tests/testthat/fixtures/golden, R/pipeline)
 
 run <- golden$golden_run(study_experiment)
 
@@ -108,6 +108,31 @@ test_that("a bumped shared version (generator, schemas) explains changed rows: n
   expect_no_error(compare(changed, fixture, allow(changed_method, "estimate")))
 })
 
+test_that("a bumped RNG scheme version explains changed rows: no 'bump needed'", {
+  fixture <- temp_fixture()
+  make_quietly(study_experiment, current = run, fixture = fixture)
+  changed <- shift_estimates(run)
+  changed$versions$shared[["rng_scheme"]] <- changed$versions$shared[["rng_scheme"]] + 1L
+
+  expect_no_error(compare(changed, fixture, allow(changed_method, "estimate")))
+})
+
+test_that("the 'bump needed' message names the RNG scheme among the shared versions", {
+  fixture <- temp_fixture()
+  make_quietly(study_experiment, current = run, fixture = fixture)
+
+  expect_error(compare(shift_estimates(run), fixture), "bump needed.*shared version.*rng_scheme")
+})
+
+test_that("the shared versions hold the RNG scheme version", {
+  expect_identical(run$versions$shared[["rng_scheme"]], pipeline$rng_scheme_version)
+})
+
+test_that("a golden run is serial: it starts no cluster", {
+  expect_true(length(run$messages) > 0L)
+  expect_false(any(grepl("worker(s)", run$messages, fixed = TRUE)))
+})
+
 test_that("a method added to the experiment is a difference that only '*' allows", {
   fixture <- temp_fixture()
   make_quietly(study_experiment, current = run, fixture = fixture)
@@ -159,6 +184,7 @@ test_that("the fixture holds no timings and the versions of each method", {
   make_quietly(study_experiment, current = run, fixture = fixture)
   stored <- readRDS(fixture)
 
+  expect_named(stored, c("rows", "versions"))
   expect_false("time_seconds" %in% names(stored$rows))
   expect_named(stored$versions$methods, experiment_methods)
   expect_type(stored$versions$methods, "integer")
