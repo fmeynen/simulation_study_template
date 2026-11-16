@@ -18,7 +18,8 @@ Open issues, known limitations and ideas, grouped by topic.
 ## Verified
 
 - `file.rename()` replaces an existing target, so the store's atomic writes need no delete first
-  (verified on 2026-11-13 with R 4.6, Windows).
+  (verified on 2026-11-13 with R 4.6, Windows). The store tests overwrite a run's files and a
+  changed unit file, so this stays checked; the write keeps a delete-and-retry fallback.
 
 ## Known limitations
 

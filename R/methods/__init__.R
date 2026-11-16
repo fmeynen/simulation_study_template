@@ -9,6 +9,9 @@
 #     method: a name in registry(), or a method spec. data: the data of one scenario (all
 #     replicates), as returned by generate$generate_scenario(). settings: overrides of the
 #     method's defaults (a named list). alpha: the experiment's alpha.
+#   resolve_settings(method, settings) -> named list
+#     The method's defaults merged with the overrides (without alpha), as fit() gets them; the
+#     same checks as run_method(). The pipeline puts it in the key of a result unit.
 #   result_columns          named character vector: the fixed result columns -> their type
 #   results_schema_version  integer; raise by one when result_columns or their meaning change
 #   convergence_statuses    character vector: the values of convergence_status, in precedence
@@ -56,7 +59,7 @@
 # nolint end
 
 box::use(
-  ./run[run_spec],
+  ./run[run_spec, resolve_spec_settings = resolve_settings],
   ./iterative_fit,
   ./welch_t,
   ./wilcoxon,
@@ -74,17 +77,27 @@ registry <- function() {
   )
 }
 
+# A method spec, given as itself or by its registry name.
+as_spec <- function(method) {
+  if (!is.character(method)) {
+    return(method)
+  }
+  specs <- registry()
+  if (!method %in% names(specs)) {
+    stop("Method '", method, "' is not registered. Registered methods: ",
+      paste(names(specs), collapse = ", "), ".",
+      call. = FALSE
+    )
+  }
+  specs[[method]]
+}
+
 #' @export
 run_method <- function(method, data, settings, alpha) {
-  if (is.character(method)) {
-    specs <- registry()
-    if (!method %in% names(specs)) {
-      stop("Method '", method, "' is not registered. Registered methods: ",
-        paste(names(specs), collapse = ", "), ".",
-        call. = FALSE
-      )
-    }
-    method <- specs[[method]]
-  }
-  run_spec(method, data, settings, alpha)
+  run_spec(as_spec(method), data, settings, alpha)
+}
+
+#' @export
+resolve_settings <- function(method, settings) {
+  resolve_spec_settings(as_spec(method), settings)
 }

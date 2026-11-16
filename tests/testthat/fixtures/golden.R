@@ -6,8 +6,10 @@
 # Exports:
 #   golden_run(experiment) -> list(rows, versions)
 #     Runs experiments/<experiment>.R with its full settings() cut to the first two scenarios
-#     and B = 2. rows: the result rows. versions: methods (each method's version) and shared
-#     (generate$version, generate$data_schema_version, methods$results_schema_version,
+#     and B = 2, in a temporary store (results and data root) that it removes afterwards, so
+#     every unit is computed and nothing is written to the real store. rows: the result rows.
+#     versions: methods (each method's version) and shared (generate$version,
+#     generate$data_schema_version, methods$results_schema_version,
 #     methods$convergence_status_version).
 #   compare_golden(experiment, allowed = list(), current = golden_run(experiment),
 #                  fixture = fixture_path(experiment)) -> the differences, invisibly
@@ -62,6 +64,10 @@ golden_run <- function(experiment) {
   settings <- env$settings()
   settings$grid <- settings$grid[seq_len(2L), ]
   settings$B <- 2L
+  # A fresh, temporary store: a stored unit from an earlier run must never stand in for a rerun,
+  # or a missing version bump would go unnoticed.
+  root <- withr::local_tempdir()
+  withr::local_envvar(SIM_RESULTS_ROOT = root, SIM_DATA_ROOT = file.path(root, "data"))
   run <- suppressMessages(pipeline$run_experiment(settings))
   specs <- methods$registry()[settings$methods]
   list(

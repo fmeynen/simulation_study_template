@@ -125,11 +125,11 @@ Every folder under `R/` is a [box](https://klmr.me/box/) module. Only functions 
 | Module | Interface (first draft) | Hides |
 |---|---|---|
 | `scenarios` | `build_grid(...)`, `bind_grids(...)`, `validate_grid(grid)` | Cartesian expansion, type checks, `scenario_id` numbering, rejection of renamed values with a helpful message |
-| `generate` | `generate_scenario(scenario, B, rng_states)` → long data frame with a fixed column set | The data-generating model, dropout/missingness, transformations |
-| `methods` | `registry()`, `run_method(method, data, settings, alpha)` → result rows | Each method's preparation, fit, extraction, convergence rules; one error boundary per replicate |
+| `generate` | `generate_scenario(scenario, B, rng_states)` → long data frame with a fixed column set; `name`, `version`, `data_schema_version` | The data-generating model, dropout/missingness, transformations |
+| `methods` | `registry()`, `run_method(method, data, settings, alpha)` → result rows; `resolve_settings(method, settings)` | Each method's preparation, fit, extraction, convergence rules; one error boundary per replicate |
 | `pipeline` | `run_experiment(settings)` → handle to the stored results; `default_n_cores()` | Stage order, RNG streams, `parallel_map()`, progress messages, calling `store` |
 | `aggregate` | `aggregate_results(results, scenarios, alpha)` → one row per scenario × method | Performance metrics (bias, MSE, coverage, type I error, power, convergence shares, run time) and their eligibility rules |
-| `store` | `cached(kind, key, compute)`, `save_run(...)`, `load_run(experiment, run_key)`, `prune(keep, dry_run = TRUE)`, `list_files()` | Paths, key hashing, the SQLite index, md5 checks, atomic writes (Section 9) |
+| `store` | `cached(kind, key, compute, source, source_version, schema_versions)`, `hash_key(key)`, `results_root()`, `data_root()`, `save_run(...)`, `load_run(experiment, run_key)`, `prune(keep, dry_run = TRUE)`, `list_files()` | Paths, key hashing, the SQLite index, md5 checks, atomic writes (Section 9) |
 | `report` | `load_results(experiment, settings, level = "summary")`, `table_*()`, `plot_*()` | Finding the run for `settings`, reading summaries or run folders, formatting, ggplot themes |
 
 Callers use them as `box::use(R/pipeline, R/scenarios)` and then `pipeline$run_experiment(...)`.
@@ -458,7 +458,8 @@ aggregation table) and `<run key>.json` (settings, versions, run key, creation t
 
 ### Verify when building
 
-- Verified on 2026-11-13 (R 4.6, Windows): `file.rename()` replaces an existing target.
+- Verified on 2026-11-13 (R 4.6, Windows): `file.rename()` replaces an existing target. The
+  store tests overwrite stored files, so this stays checked.
 - SQLite locking on network or synced drives (OneDrive), where locks can be unreliable; the
   README should say to keep `results/` on a local disk.
 - Index growth and lookup speed with tens of thousands of units.

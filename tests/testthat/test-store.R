@@ -226,4 +226,198 @@ test_that("run folders and smoke summaries are git-ignored, full summaries are n
   expect_true(ignored(paste0("results/runs/toy_two_arm/", key, "/manifest.rds")))
   expect_true(ignored(paste0("results/summaries/toy_two_arm/", key, "_smoke.csv")))
   expect_false(ignored(paste0("results/summaries/toy_two_arm/", key, ".csv")))
+  expect_true(ignored(paste0("results/units/welch_t/", key, ".rds")))
+  expect_true(ignored(paste0("data/generated/toy/", key, ".rds")))
+  expect_true(ignored("results/index.sqlite"))
+})
+
+# Stored files: cached() and the index -------------------------------------------------------
+
+# A compute function that counts its calls.
+counting <- function(value) {
+  calls <- 0L
+  list(
+    compute = function() {
+      calls <<- calls + 1L
+      value
+    },
+    calls = function() calls
+  )
+}
+
+cache_unit <- function(compute, key = list(scenario_key = "abc", method = "welch_t", method_version = 1L)) {
+  store$cached("unit", key, compute,
+    source = "welch_t", source_version = 1L,
+    schema_versions = list(results_schema = 1L)
+  )
+}
+
+index_rows <- function(root) {
+  con <- DBI::dbConnect(RSQLite::SQLite(), file.path(root, "index.sqlite"))
+  on.exit(DBI::dbDisconnect(con))
+  DBI::dbReadTable(con, "files")
+}
+
+test_that("hash_key() gives 16 hex characters and run_key() is the hash of settings and versions", {
+  key <- store$hash_key(list(a = 1, b = "x"))
+
+  expect_match(key, "^[0-9a-f]{16}$")
+  expect_identical(store$hash_key(list(b = "x", a = 1L)), key)
+  expect_identical(
+    store$run_key(key_settings(), key_versions()),
+    store$hash_key(list(settings = key_settings(), versions = key_versions()))
+  )
+})
+
+test_that("data_root() is SIM_DATA_ROOT when set, otherwise data/ in the repo root", {
+  withr::local_envvar(SIM_DATA_ROOT = "")
+  expect_identical(store$data_root(), file.path(repo_root, "data"))
+
+  withr::local_envvar(SIM_DATA_ROOT = "else/where")
+  expect_identical(store$data_root(), "else/where")
+})
+
+test_that("local_results_root() points the data root into the temporary root too", {
+  root <- local_results_root()
+
+  expect_identical(store$data_root(), file.path(root, "data"))
+})
+
+test_that("cached() computes and stores a unit once, then reuses it", {
+  root <- local_results_root()
+  counter <- counting(data.frame(x = 1:3))
+
+  expect_message(first <- cache_unit(counter$compute), "computing unit .*no index entry")
+  expect_silent(second <- cache_unit(counter$compute))
+
+  expect_identical(counter$calls(), 1L)
+  expect_identical(first$status, "computed")
+  expect_identical(second$status, "skipped_existing")
+  expect_identical(first$reason, "no index entry")
+  expect_identical(second$reason, NA_character_)
+  expect_identical(second$value, data.frame(x = 1:3))
+  expect_identical(first$key, second$key)
+  expect_match(first$key, "^[0-9a-f]{16}$")
+  expect_identical(first$path, file.path(root, "units", "welch_t", paste0(first$key, ".rds")))
+  expect_identical(first$relative_path, paste0("units/welch_t/", first$key, ".rds"))
+  expect_identical(second$relative_path, first$relative_path)
+  expect_identical(readRDS(first$path), data.frame(x = 1:3))
+})
+
+test_that("the key of cached() is hashed like hash_key(): order and integer type do not matter", {
+  local_results_root()
+  counter <- counting(1)
+
+  first <- suppressMessages(cache_unit(counter$compute, key = list(a = 1L, b = list(c = "x", d = 2))))
+  second <- cache_unit(counter$compute, key = list(b = list(d = 2L, c = "x"), a = 1))
+
+  expect_identical(second$status, "skipped_existing")
+  expect_identical(first$key, store$hash_key(list(a = 1, b = list(c = "x", d = 2))))
+})
+
+test_that("generated data goes under the data root, keyed separately from units", {
+  root <- local_results_root()
+  key <- list(scenario = list(n = 5), seed_base = 1)
+
+  generated <- suppressMessages(store$cached("generated", key, function() "data", source = "toy", source_version = 1L))
+  unit <- suppressMessages(store$cached("unit", key, function() "rows", source = "welch_t", source_version = 1L))
+
+  expect_identical(generated$path, file.path(root, "data", "generated", "toy", paste0(generated$key, ".rds")))
+  expect_identical(unit$status, "computed")
+  expect_identical(unit$value, "rows")
+  expect_identical(readRDS(generated$path), "data")
+})
+
+test_that("a different key computes a new file", {
+  local_results_root()
+  counter <- counting(1)
+
+  first <- suppressMessages(cache_unit(counter$compute, key = list(a = 1)))
+  second <- suppressMessages(cache_unit(counter$compute, key = list(a = 2)))
+
+  expect_identical(counter$calls(), 2L)
+  expect_false(first$key == second$key)
+})
+
+test_that("the index has one row per stored file with its metadata", {
+  root <- local_results_root()
+  run <- suppressMessages(cache_unit(function() 42))
+  suppressMessages(store$cached("generated", list(g = 1), function() 1, source = "toy", source_version = 3L))
+
+  rows <- index_rows(root)
+  expect_setequal(
+    names(rows),
+    c(
+      "kind", "key", "path", "md5", "source", "source_version", "schema_versions", "created_at",
+      "git_commit", "time_seconds"
+    )
+  )
+  expect_identical(nrow(rows), 2L)
+  unit <- rows[rows$kind == "unit", ]
+  expect_identical(unit$key, run$key)
+  expect_identical(unit$path, paste0("units/welch_t/", run$key, ".rds"))
+  expect_identical(unit$md5, unname(tools::md5sum(run$path)))
+  expect_identical(unit$source, "welch_t")
+  expect_identical(unit$source_version, 1L)
+  expect_identical(jsonlite::fromJSON(unit$schema_versions), list(results_schema = 1L))
+  expect_match(unit$created_at, "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}[+-]\\d{2}:\\d{2}$")
+  expect_gte(unit$time_seconds, 0)
+  generated <- rows[rows$kind == "generated", ]
+  expect_identical(generated$path, paste0("generated/toy/", generated$key, ".rds"))
+  expect_identical(generated$source_version, 3L)
+})
+
+test_that("a deleted file is recomputed with the reason 'file missing'", {
+  root <- local_results_root()
+  counter <- counting("v")
+  run <- suppressMessages(cache_unit(counter$compute))
+  unlink(run$path)
+
+  expect_message(again <- cache_unit(counter$compute), "computing unit .*file missing")
+
+  expect_identical(counter$calls(), 2L)
+  expect_identical(again$status, "computed")
+  expect_identical(again$reason, "file missing")
+  expect_true(file.exists(run$path))
+  expect_identical(nrow(index_rows(root)), 1L)
+})
+
+test_that("a file whose bytes changed is recomputed with the reason 'md5 mismatch' and overwritten", {
+  root <- local_results_root()
+  counter <- counting("v")
+  run <- suppressMessages(cache_unit(counter$compute))
+  saveRDS("tampered", run$path)
+
+  expect_message(again <- cache_unit(counter$compute), "computing unit .*md5 mismatch")
+
+  expect_identical(again$reason, "md5 mismatch")
+  expect_identical(readRDS(run$path), "v")
+  expect_identical(index_rows(root)$md5, unname(tools::md5sum(run$path)))
+  expect_identical(cache_unit(counter$compute)$status, "skipped_existing")
+  expect_setequal(list.files(dirname(run$path)), basename(run$path))
+})
+
+test_that("a file without an index entry is not trusted", {
+  root <- local_results_root()
+  suppressMessages(cache_unit(function() "v"))
+  file.remove(file.path(root, "index.sqlite"))
+
+  expect_message(again <- cache_unit(function() "w"), "no index entry")
+  expect_identical(again$value, "w")
+})
+
+test_that("an error in compute() writes no file and no index row", {
+  root <- local_results_root()
+
+  expect_error(suppressMessages(cache_unit(function() stop("boom"))), "boom")
+
+  expect_length(list.files(file.path(root, "units"), recursive = TRUE), 0L)
+  expect_false(file.exists(file.path(root, "index.sqlite")) && nrow(index_rows(root)) > 0L)
+})
+
+test_that("cached() stops on an unknown kind and an unsafe source name", {
+  local_results_root()
+
+  expect_error(store$cached("cache", list(a = 1), function() 1, "welch_t", 1L), "kind")
+  expect_error(store$cached("unit", list(a = 1), function() 1, "../x", 1L), "source")
 })

@@ -142,8 +142,16 @@ test_that("store$load_run() gives back the results, the aggregation and a manife
 
   units <- loaded$manifest$units
   expect_named(
-    units, c("scenario_id", "method", "method_version", "status", "n_replicates", "n_failures", "time_seconds")
+    units,
+    c(
+      "scenario_id", "method", "method_version", "status", "n_replicates", "n_failures", "time_seconds",
+      "scenario_key", "unit_key", "unit_path"
+    )
   )
+  expect_match(units$scenario_key, "^[0-9a-f]{16}$")
+  expect_match(units$unit_key, "^[0-9a-f]{16}$")
+  expect_identical(units$unit_path, paste0("units/", units$method, "/", units$unit_key, ".rds"))
+  expect_identical(length(unique(units$scenario_key)), 4L)
   expect_identical(nrow(units), 4L * 2L)
   expect_identical(unique(units[c("scenario_id", "method")]), units[c("scenario_id", "method")])
   expect_setequal(paste(units$scenario_id, units$method), paste(rep(1:4, each = 2L), c("welch_t", "wilcoxon")))
@@ -178,4 +186,186 @@ test_that("smoke and full settings give different run keys, and only smoke summa
   expect_identical(basename(smoke$summary_json), paste0(smoke$run_key, "_smoke.json"))
   expect_identical(basename(full$summary_csv), paste0(full$run_key, ".csv"))
   expect_identical(store$load_run(smoke$experiment, smoke$run_key)$manifest$smoke, TRUE)
+})
+
+# Stored stages: reuse and resume ------------------------------------------------------------
+
+two_method_settings <- function(name = "pipeline_test") {
+  settings <- toy_settings()
+  settings$name <- name
+  settings$methods <- c("welch_t", "wilcoxon")
+  settings
+}
+
+# Runs the experiment and keeps its messages: list(run, messages, units).
+run_logged <- function(settings) {
+  messages <- character()
+  run <- withCallingHandlers(
+    pipeline$run_experiment(settings),
+    message = function(m) {
+      messages <<- c(messages, conditionMessage(m))
+      invokeRestart("muffleMessage")
+    }
+  )
+  list(run = run, messages = messages, units = store$load_run(run$experiment, run$run_key)$manifest$units)
+}
+
+computing <- function(messages, pattern = "") {
+  grep(paste0("^store: computing .*", pattern), messages, value = TRUE)
+}
+
+timeless <- function(results) {
+  results$time_seconds <- NULL
+  results
+}
+
+test_that("a first run computes and stores every unit and the generated data of every scenario", {
+  root <- local_results_root()
+  first <- run_logged(two_method_settings())
+
+  expect_identical(first$units$status, rep("success", 8L))
+  expect_length(computing(first$messages, "generated generated/toy/"), 4L)
+  expect_length(computing(first$messages, "unit units/"), 8L)
+  expect_true(all(grepl("no index entry", computing(first$messages))))
+  expect_true(all(file.exists(file.path(root, first$units$unit_path))))
+  expect_length(list.files(file.path(root, "data", "generated", "toy")), 4L)
+})
+
+test_that("rerunning recomputes nothing: every unit is skipped_existing and the results are the same", {
+  local_results_root()
+  first <- run_logged(two_method_settings())
+  second <- run_logged(two_method_settings())
+
+  expect_identical(second$units$status, rep("skipped_existing", 8L))
+  expect_length(computing(second$messages), 0L)
+  expect_identical(second$units$unit_key, first$units$unit_key)
+  expect_identical(second$units$unit_path, first$units$unit_path)
+  expect_identical(second$run$run_key, first$run$run_key)
+  expect_identical(timeless(second$run$results), timeless(first$run$results))
+  untimed <- function(aggregation) aggregation[setdiff(names(aggregation), "mean_time_seconds")]
+  expect_identical(untimed(second$run$aggregation), untimed(first$run$aggregation))
+})
+
+test_that("changing one method's settings recomputes only its units and reuses the generated data", {
+  local_results_root()
+  first <- run_logged(two_method_settings())
+  settings <- two_method_settings()
+  settings$methods <- c("welch_t", "iterative_fit")
+  run_logged(settings)
+  settings$method_settings <- list(iterative_fit = list(max_iterations = 3L))
+  changed <- run_logged(settings)
+
+  expect_identical(changed$units$status[changed$units$method == "welch_t"], rep("skipped_existing", 4L))
+  expect_identical(changed$units$status[changed$units$method == "iterative_fit"], rep("success", 4L))
+  expect_length(computing(changed$messages, "generated"), 0L)
+  expect_identical(unique(changed$units$scenario_key), unique(first$units$scenario_key))
+})
+
+test_that("a deleted or changed unit file is recomputed with the reason; the others are reused", {
+  root <- local_results_root()
+  first <- run_logged(two_method_settings())
+  deleted <- first$units$unit_path[[1L]]
+  tampered <- first$units$unit_path[[2L]]
+  unlink(file.path(root, deleted))
+  saveRDS(data.frame(), file.path(root, tampered))
+
+  second <- run_logged(two_method_settings())
+
+  expect_identical(second$units$status, c("success", "success", rep("skipped_existing", 6L)))
+  expect_length(computing(second$messages, paste0(deleted, " \\(file missing\\)")), 1L)
+  expect_length(computing(second$messages, paste0(tampered, " \\(md5 mismatch\\)")), 1L)
+  expect_length(computing(second$messages), 2L)
+  expect_identical(timeless(second$run$results), timeless(first$run$results))
+})
+
+test_that("a deleted generated data file is recomputed only when a unit needs it", {
+  root <- local_results_root()
+  first <- run_logged(two_method_settings())
+  unlink(list.files(file.path(root, "data", "generated", "toy"), full.names = TRUE))
+
+  second <- run_logged(two_method_settings())
+  expect_length(computing(second$messages), 0L)
+
+  unlink(file.path(root, first$units$unit_path[[1L]]))
+  third <- run_logged(two_method_settings())
+  expect_length(computing(third$messages, "generated .*file missing"), 1L)
+  expect_identical(timeless(third$run$results), timeless(first$run$results))
+})
+
+test_that("an interrupted run resumes and computes only the missing units", {
+  local_results_root()
+  interrupt_at_scenario_3 <- function(m) {
+    if (grepl("scenario 3/4", conditionMessage(m), fixed = TRUE)) stop("interrupted")
+    invokeRestart("muffleMessage")
+  }
+  expect_error(
+    withCallingHandlers(pipeline$run_experiment(two_method_settings()), message = interrupt_at_scenario_3),
+    "interrupted"
+  )
+
+  resumed <- run_logged(two_method_settings())
+
+  done_first <- resumed$units$scenario_id %in% 1:2
+  expect_identical(resumed$units$status[done_first], rep("skipped_existing", 4L))
+  expect_identical(resumed$units$status[!done_first], rep("success", 4L))
+  expect_length(computing(resumed$messages, "unit"), 4L)
+  expect_length(computing(resumed$messages, "generated"), 2L)
+})
+
+test_that("two experiments with an identical scenario share its generated data and result units", {
+  local_results_root()
+  run_logged(two_method_settings(name = "first_experiment"))
+  settings <- two_method_settings(name = "second_experiment")
+  settings$grid <- settings$grid[1L, ]
+
+  second <- run_logged(settings)
+
+  expect_identical(second$units$status, rep("skipped_existing", 2L))
+  expect_length(computing(second$messages), 0L)
+})
+
+test_that("bumping one method's version recomputes only that method's units", {
+  root <- local_results_root()
+  settings <- two_method_settings()
+  first <- run_logged(settings)
+
+  # A copy of R/ in which wilcoxon's version is raised, run in a fresh R session on the same root.
+  copy <- withr::local_tempdir()
+  file.copy(file.path(repo_root, "R"), copy, recursive = TRUE)
+  wilcoxon_file <- file.path(copy, "R", "methods", "wilcoxon", "__init__.R")
+  code <- readLines(wilcoxon_file)
+  expect_length(grep("^  version = 1L,$", code), 1L)
+  writeLines(sub("^  version = 1L,$", "  version = 2L,", code), wilcoxon_file)
+  settings_file <- withr::local_tempfile(fileext = ".rds")
+  units_file <- withr::local_tempfile(fileext = ".rds")
+  saveRDS(settings, settings_file)
+  script <- withr::local_tempfile(fileext = ".R")
+  writeLines(
+    c(
+      paste0("options(box.path = '", normalizePath(copy, winslash = "/"), "')"),
+      "box::use(R/pipeline, R/store)",
+      paste0("run <- pipeline$run_experiment(readRDS('", normalizePath(settings_file, winslash = "/"), "'))"),
+      paste0(
+        "saveRDS(store$load_run(run$experiment, run$run_key)$manifest$units, '",
+        normalizePath(units_file, winslash = "/", mustWork = FALSE), "')"
+      )
+    ),
+    script
+  )
+
+  output <- withr::with_dir(
+    repo_root,
+    system2(file.path(R.home("bin"), "Rscript"), shQuote(script), stdout = TRUE, stderr = TRUE)
+  )
+
+  expect_null(attr(output, "status"))
+  units <- readRDS(units_file)
+  wilcoxon <- units$method == "wilcoxon"
+  expect_identical(units$status[wilcoxon], rep("success", 4L))
+  expect_identical(units$method_version[wilcoxon], rep(2L, 4L))
+  expect_identical(units$status[!wilcoxon], rep("skipped_existing", 4L))
+  expect_identical(units$unit_key[!wilcoxon], first$units$unit_key[first$units$method == "welch_t"])
+  expect_length(computing(output, "unit units/wilcoxon/"), 4L)
+  expect_length(computing(output, "generated"), 0L)
+  expect_length(computing(output), 4L)
 })

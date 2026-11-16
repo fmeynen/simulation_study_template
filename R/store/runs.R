@@ -2,25 +2,10 @@
 
 box::use(
   ./key[run_key],
-  ./paths[check_experiment, check_run_key, repo_root, run_dir, summary_path],
+  ./meta[git_commit, now_iso],
+  ./paths[check_experiment, check_run_key, run_dir, summary_path],
   ./write[write_csv, write_json, write_rds],
 )
-
-git_commit <- function() {
-  commit <- tryCatch(
-    suppressWarnings(system2("git", c("-C", shQuote(repo_root), "rev-parse", "HEAD"), stdout = TRUE, stderr = FALSE)),
-    error = function(e) NA_character_
-  )
-  if (length(commit) != 1L || !is.null(attr(commit, "status")) || !grepl("^[0-9a-f]{40}$", commit)) {
-    return(NA_character_)
-  }
-  commit
-}
-
-# ISO 8601 with the offset written as +hh:mm.
-now_iso <- function() {
-  sub("([+-][0-9]{2})([0-9]{2})$", "\\1:\\2", format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z"))
-}
 
 save_run <- function(settings, versions, units, results, aggregation) {
   experiment <- check_experiment(settings$name)
