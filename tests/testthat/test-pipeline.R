@@ -202,6 +202,8 @@ test_that("run_versions() stops on a method that is not registered, naming it", 
   settings$methods <- c("welch_t", "no_such_method")
 
   expect_error(pipeline$run_versions(settings), "'no_such_method'")
+})
+
 # Stored stages: reuse and resume ------------------------------------------------------------
 
 two_method_settings <- function(name = "pipeline_test") {
