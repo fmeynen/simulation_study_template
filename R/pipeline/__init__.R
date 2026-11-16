@@ -39,10 +39,12 @@
 #   Reused rows are returned unchanged, so a rerun gives the same result rows.
 #
 # Saving: store$save_run() writes the run folder and the summary under store$results_root().
-#   Versions in the run key: list(methods = named list of the version of each requested
-#   method (only those, so registering a method changes no key), generator, data_schema,
-#   results_schema, convergence_status, aggregation, rng_scheme). The manifest's units table
-#   has one row per scenario x method: scenario_id, method, method_version, status
+#   Versions in the run key: list(methods = named list of each requested method's version and
+#   resolved settings (only those, so registering a method changes no key), generator,
+#   data_schema, results_schema, convergence_status, aggregation, rng_scheme). Raw
+#   method_settings are excluded from the key because the resolved settings above represent
+#   their effect canonically. The manifest's units table has one row per scenario x method:
+#   scenario_id, method, method_version, status
 #   ("success" when computed in this run, "skipped_existing" when reused), n_replicates,
 #   n_failures (rows with status "failure"), time_seconds (in this run: the time the method
 #   took when computed, without generating the data; the time to read the stored unit when

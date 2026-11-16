@@ -74,12 +74,21 @@ check_settings <- function(settings) {
 }
 
 # The versions in the run key: those of the requested methods only, so registering a new method
-# changes no existing key.
+# changes no existing key. Method settings are resolved before keying, matching unit_key().
 run_versions <- function(settings) {
   check_registered(settings$methods)
   specs <- methods$registry()[settings$methods]
+  method_versions <- lapply(names(specs), function(method) {
+    overrides <- settings$method_settings[[method]]
+    if (is.null(overrides)) overrides <- list()
+    list(
+      version = specs[[method]]$version,
+      settings = methods$resolve_settings(specs[[method]], overrides)
+    )
+  })
+  names(method_versions) <- names(specs)
   list(
-    methods = lapply(specs, function(spec) spec$version),
+    methods = method_versions,
     generator = generate$version,
     data_schema = generate$data_schema_version,
     results_schema = methods$results_schema_version,

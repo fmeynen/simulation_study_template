@@ -14,7 +14,8 @@
 #   hash_key(key) -> string of 16 hex characters
 #     xxhash64 (digest, serializeVersion = 3) of the canonicalised key (a list; see below).
 #   run_key(settings, versions) -> string of 16 hex characters
-#     hash_key(list(settings = settings without parallel and n_cores, versions = versions)).
+#     hash_key(list(settings = settings without parallel, n_cores and method_settings,
+#     versions = versions)).
 #   lookup(kind, key, source) -> list(key, path, relative_path, reason)
 #     The reuse check of cached() alone: hashes the key and checks the index entry, the file and
 #     its md5, without computing or reading. reason: NA when the file at path can be reused

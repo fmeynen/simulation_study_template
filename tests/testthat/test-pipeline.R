@@ -203,7 +203,7 @@ test_that("store$load_run() gives back the results, the aggregation and a manife
   expect_true(all(units$time_seconds >= 0))
 })
 
-test_that("the versions in the manifest hold the requested methods' versions only", {
+test_that("the versions in the manifest hold the requested methods' versions and resolved settings only", {
   settings <- study_settings()
   settings$methods <- rev(study_methods[1:2])
   run <- run_quietly(settings)
@@ -214,7 +214,11 @@ test_that("the versions in the manifest hold the requested methods' versions onl
     c("methods", "generator", "data_schema", "results_schema", "convergence_status", "aggregation", "rng_scheme")
   )
   specs <- methods$registry()
-  expect_identical(versions$methods, lapply(specs[rev(study_methods[1:2])], function(spec) spec$version))
+  expected <- lapply(specs[rev(study_methods[1:2])], function(spec) {
+    list(version = spec$version, settings = methods$resolve_settings(spec, list()))
+  })
+  names(expected) <- rev(study_methods[1:2])
+  expect_identical(versions$methods, expected)
   expect_identical(versions$rng_scheme, pipeline$rng_scheme_version)
   expect_identical(store$run_key(settings, versions), run$run_key)
 })
@@ -244,6 +248,58 @@ test_that("run_versions() stops on a method that is not registered, naming it", 
   settings$methods <- c(study_methods[[1L]], "no_such_method")
 
   expect_error(pipeline$run_versions(settings), "'no_such_method'")
+})
+
+test_that("a changed method default changes the run key without changing raw settings", {
+  settings <- study_settings(methods = "permutation")
+  original_key <- store$run_key(settings, pipeline$run_versions(settings))
+  copy <- withr::local_tempdir()
+  file.copy(file.path(repo_root, "R"), copy, recursive = TRUE)
+  method_file <- file.path(copy, "R", "methods", "permutation", "__init__.R")
+  code <- readLines(method_file)
+  default_line <- "defaults = list(n_permutations = 199L),"
+  expect_length(grep(default_line, code, fixed = TRUE), 1L)
+  writeLines(sub(default_line, "defaults = list(n_permutations = 200L),", code, fixed = TRUE), method_file)
+  settings_file <- withr::local_tempfile(fileext = ".rds")
+  output_file <- withr::local_tempfile(fileext = ".rds")
+  saveRDS(settings, settings_file)
+  script <- withr::local_tempfile(fileext = ".R")
+  writeLines(
+    c(
+      paste0("options(box.path = '", normalizePath(copy, winslash = "/"), "')"),
+      "box::use(R/pipeline, R/store)",
+      paste0("settings <- readRDS('", normalizePath(settings_file, winslash = "/"), "')"),
+      paste0(
+        "saveRDS(list(run_key = store$run_key(settings, pipeline$run_versions(settings)), ",
+        "settings = settings), '", normalizePath(output_file, winslash = "/", mustWork = FALSE), "')"
+      )
+    ),
+    script
+  )
+
+  output <- withr::with_dir(
+    repo_root,
+    system2(file.path(R.home("bin"), "Rscript"), shQuote(script), stdout = TRUE, stderr = TRUE)
+  )
+
+  expect_null(attr(output, "status"))
+  changed <- readRDS(output_file)
+  expect_identical(changed$settings, settings)
+  expect_false(identical(changed$run_key, original_key))
+})
+
+test_that("run keys canonicalise method settings", {
+  run_key <- function(settings) store$run_key(settings, pipeline$run_versions(settings))
+  ordered <- study_settings(methods = "iterative_fit")
+  ordered$method_settings <- list(iterative_fit = list(max_iterations = 3L, k = 2))
+  reordered <- ordered
+  reordered$method_settings <- list(iterative_fit = list(k = 2, max_iterations = 3L))
+  defaults <- study_settings(methods = "iterative_fit")
+  explicit_defaults <- defaults
+  explicit_defaults$method_settings <- list(iterative_fit = methods$registry()$iterative_fit$defaults)
+
+  expect_identical(run_key(ordered), run_key(reordered))
+  expect_identical(run_key(defaults), run_key(explicit_defaults))
 })
 
 # Stored stages: reuse and resume ------------------------------------------------------------
