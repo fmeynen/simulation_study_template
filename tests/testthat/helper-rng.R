@@ -9,3 +9,16 @@ lecuyer_states <- function(seed, B) {
   }
   states
 }
+
+# The analysis RNG states for methods$run_method() on data: one per replicate of data.
+replicate_rng_states <- function(data, seed = 1L) {
+  lecuyer_states(seed, length(unique(data$replicate)))
+}
+
+# The first draw of stats::rnorm() from each of states, leaving the caller's RNG state unchanged.
+first_draws <- function(states) {
+  withr::with_preserve_seed(vapply(states, function(state) {
+    assign(".Random.seed", state, envir = globalenv()) # nolint: object_name_linter.
+    stats::rnorm(1L)
+  }, numeric(1L)))
+}

@@ -28,7 +28,9 @@ separated_data <- data.frame(
 )
 
 test_that("wilcoxon gives a test decision only, with the exact two-sided p-value", {
-  rows <- methods$run_method("wilcoxon", separated_data, settings = list(), alpha = 0.15)
+  rows <- methods$run_method(
+    "wilcoxon", separated_data, settings = list(), alpha = 0.15, rng_states = replicate_rng_states(separated_data)
+  )
 
   # 2 of the choose(6, 3) = 20 rank splits are as extreme as this one.
   expect_equal(rows$p_value, 0.1)
@@ -45,12 +47,16 @@ with_outlier <- data.frame(
 
 test_that("iterative_fit is the mean difference without outliers and resists an outlier", {
   # Residuals from the arm medians are -1, 0, 1, all within the Huber threshold: the means.
-  clean <- methods$run_method("iterative_fit", separated_data, settings = list(), alpha = 0.05)
+  clean <- methods$run_method(
+    "iterative_fit", separated_data, settings = list(), alpha = 0.05, rng_states = replicate_rng_states(separated_data)
+  )
   expect_equal(clean$estimate, 3, tolerance = 1e-6)
   expect_true(clean$converged)
 
   # The mean difference is 203; the Huber estimate stays near the difference of medians (5).
-  robust <- methods$run_method("iterative_fit", with_outlier, settings = list(), alpha = 0.05)
+  robust <- methods$run_method(
+    "iterative_fit", with_outlier, settings = list(), alpha = 0.05, rng_states = replicate_rng_states(with_outlier)
+  )
   expect_lt(abs(robust$estimate - 5), 1)
   expect_lt(robust$ci_lower, robust$estimate)
   expect_gt(robust$ci_upper, robust$estimate)
@@ -58,7 +64,9 @@ test_that("iterative_fit is the mean difference without outliers and resists an 
 })
 
 test_that("iterative_fit with a tiny max_iterations gives not_converged rows with a warning", {
-  rows <- methods$run_method("iterative_fit", toy_data(B = 3L), list(max_iterations = 1L), alpha = 0.05)
+  rows <- methods$run_method(
+    "iterative_fit", toy_data(B = 3L), list(max_iterations = 1L), alpha = 0.05, rng_states = lecuyer_states(1L, 3L)
+  )
 
   expect_identical(rows$status, rep("success", 3L))
   expect_identical(rows$converged, rep(FALSE, 3L))
@@ -67,7 +75,9 @@ test_that("iterative_fit with a tiny max_iterations gives not_converged rows wit
 })
 
 test_that("iterative_fit skips replicates with more than max_n observations per arm", {
-  rows <- methods$run_method("iterative_fit", toy_data(B = 2L), list(max_n = 5), alpha = 0.05)
+  rows <- methods$run_method(
+    "iterative_fit", toy_data(B = 2L), list(max_n = 5), alpha = 0.05, rng_states = lecuyer_states(1L, 2L)
+  )
 
   expect_identical(rows$status, rep("skipped_by_config", 2L))
   expect_identical(rows$convergence_status, rep("skipped", 2L))
@@ -82,7 +92,7 @@ for (name in c("welch_t", "wilcoxon", "iterative_fit")) {
     scenario <- scenarios$build_grid(n = 30, effect = 0, distribution = "normal")[1L, ]
     data <- generate$generate_scenario(scenario, B, lecuyer_states(2026L, B))
 
-    rows <- methods$run_method(name, data, settings = list(), alpha = 0.05)
+    rows <- methods$run_method(name, data, settings = list(), alpha = 0.05, rng_states = replicate_rng_states(data))
 
     expect_identical(rows$status, rep("success", B))
     rate <- mean(rows$reject)
@@ -99,7 +109,9 @@ test_that("iterative_fit is singular when no residual of an arm is within the Hu
     y = c(-10, 10, 1:7)
   )
 
-  rows <- methods$run_method("iterative_fit", data, settings = list(), alpha = 0.05)
+  rows <- methods$run_method(
+    "iterative_fit", data, settings = list(), alpha = 0.05, rng_states = replicate_rng_states(data)
+  )
 
   expect_true(rows$singular)
   expect_identical(rows$convergence_status, "converged_singular")
@@ -110,7 +122,9 @@ test_that("iterative_fit is singular when no residual of an arm is within the Hu
 test_that("iterative_fit gives a failure row that names the problem when an arm is empty", {
   data <- data.frame(scenario_id = 1L, replicate = 1L, arm = "control", y = c(1, 2, 3))
 
-  rows <- methods$run_method("iterative_fit", data, settings = list(), alpha = 0.05)
+  rows <- methods$run_method(
+    "iterative_fit", data, settings = list(), alpha = 0.05, rng_states = replicate_rng_states(data)
+  )
 
   expect_identical(rows$status, "failure")
   expect_match(rows$error_message, "both arms")

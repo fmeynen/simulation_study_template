@@ -14,6 +14,8 @@ base_state <- function(seed_base) {
 }
 
 # The RNG states of replicates 1..B of one scenario and stage, as a list of .Random.seed vectors.
+# Finding the streams of scenario s steps through 2s streams from the base state, so a run's cost
+# of finding streams grows with the square of the grid size: fine at realistic sizes.
 replicate_states <- function(seed_base, scenario_id, stage, B) {
   state <- base_state(seed_base)
   for (i in seq_len(length(stages) * (scenario_id - 1L) + stages[[stage]])) {

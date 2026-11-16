@@ -12,7 +12,8 @@ elapsed_since <- function(start) {
 }
 
 # task: list(scenario (a grid row), seed_base, B, alpha, generated_path (the stored generated
-# data, or NULL to generate it), methods (list of list(name, overrides))).
+# data, or NULL to generate it), analysis_states (the scenario's analysis RNG states, one per
+# replicate), methods (list of list(name, overrides))).
 # -> list(data (NULL when read from generated_path), data_seconds, units (named by method:
 #    list(rows, seconds)))
 compute_task <- function(task) {
@@ -37,7 +38,7 @@ compute <- function(task) {
   specs <- methods$registry()
   units <- lapply(task$methods, function(method) {
     start <- proc.time()[["elapsed"]]
-    rows <- methods$run_method(specs[[method$name]], data, method$overrides, task$alpha)
+    rows <- methods$run_method(specs[[method$name]], data, method$overrides, task$alpha, task$analysis_states)
     list(rows = rows, seconds = elapsed_since(start))
   })
   names(units) <- vapply(task$methods, function(method) method$name, character(1L))

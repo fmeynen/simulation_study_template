@@ -5,10 +5,13 @@
 #
 # Exports:
 #   registry() -> named list of method specs, keyed by method name
-#   run_method(method, data, settings, alpha) -> data.frame, one result row per replicate
+#   run_method(method, data, settings, alpha, rng_states) -> data.frame, one result row per
+#       replicate
 #     method: a name in registry(), or a method spec. data: the data of one scenario (all
 #     replicates), as returned by generate$generate_scenario(). settings: overrides of the
-#     method's defaults (a named list). alpha: the experiment's alpha.
+#     method's defaults (a named list). alpha: the experiment's alpha. rng_states: a list of
+#     .Random.seed states, one per replicate in the order of data$replicate (the pipeline gives
+#     the analysis substreams of the scenario).
 #   resolve_settings(method, settings) -> named list
 #     The method's defaults merged with the overrides (without alpha), as fit() gets them; the
 #     same checks as run_method(). The pipeline puts it in the key of a result unit.
@@ -44,11 +47,15 @@
 #   - One error boundary per replicate: an error in applies() or fit() gives a failure row (converged FALSE,
 #     the message in error_message, value columns NA) and the other replicates carry on.
 #   - Warnings from fit() are muffled and kept in warning_message, joined with "; " (NA if none).
+#   - Replicate b's applies() and fit() run with rng_states[[b]] as .Random.seed, so they draw
+#     only from its own substream: its rows do not depend on B, on other replicates or scenarios,
+#     or on where it runs. The caller's RNG state (.Random.seed) is unchanged afterwards.
 #   - time_seconds is the run time of the replicate (gate, fit() and building its row); NA on
 #     skipped rows.
 # Errors:
 #   - Stops on a method name that is not registered, listing the registered names.
 #   - Stops on override names that are not in the method's defaults, and on an alpha setting.
+#   - Stops when the number of rng_states is not the number of replicates.
 #   - Stops when fit() returns a name outside the list above, or a value that is not length 1
 #     (a bug in the method, so not a failure row).
 # Never:
@@ -93,8 +100,8 @@ as_spec <- function(method) {
 }
 
 #' @export
-run_method <- function(method, data, settings, alpha) {
-  run_spec(as_spec(method), data, settings, alpha)
+run_method <- function(method, data, settings, alpha, rng_states) {
+  run_spec(as_spec(method), data, settings, alpha, rng_states)
 }
 
 #' @export

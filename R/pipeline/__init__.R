@@ -50,9 +50,12 @@
 #
 # RNG scheme (L'Ecuyer-CMRG):
 #   - set.seed(seed_base) gives the base state. Scenario s owns one stream per stage:
-#     generation and analysis (analysis is not used yet; for methods that draw random numbers).
+#     generation (generate$generate_scenario()) and analysis (methods$run_method(), for methods
+#     that draw random numbers). The main process derives the analysis states and sends them
+#     with the task, so a worker draws exactly what the main process would.
 #   - Replicate b uses substream b of its scenario's stream. Draws therefore do not depend on
-#     B or on the order in which scenarios are processed. Streams follow scenario_id.
+#     B, on the order in which scenarios are processed or on serial vs parallel. Streams
+#     follow scenario_id.
 #
 # Invariants:
 #   - Parallel and serial runs give identical result rows, units (apart from time_seconds)

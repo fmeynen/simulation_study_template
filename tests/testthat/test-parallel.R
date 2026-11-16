@@ -127,3 +127,33 @@ test_that("the smoke run of the study experiment runs with parallel = TRUE", {
   expect_identical(untimed(parallel$run$results), untimed(serial$run$results))
   expect_true(all(serial$units$status == "skipped_existing"))
 })
+
+test_that("a method whose fit() draws gives the same rows on a PSOCK worker as in this process", {
+  drawing_spec <- list(
+    name = "drawing",
+    version = 1L,
+    defaults = list(),
+    fit = function(data, settings) list(estimate = stats::rnorm(1L))
+  )
+  environment(drawing_spec$fit) <- globalenv()
+  data <- data.frame(scenario_id = 1L, replicate = rep(1:3, each = 2L), y = 0)
+  states <- lecuyer_states(11L, 3L)
+  run_drawing <- function(spec, data, states) {
+    box::use(R/methods)
+    rows <- methods$run_method(spec, data, list(), 0.05, rng_states = states)
+    rows$time_seconds <- NULL
+    rows
+  }
+  environment(run_drawing) <- globalenv()
+
+  cluster <- parallel::makePSOCKcluster(1L, rscript_args = "--no-init-file")
+  on.exit(parallel::stopCluster(cluster), add = TRUE)
+  parallel::clusterCall(cluster, function(lib_paths, box_path) {
+    .libPaths(lib_paths)
+    options(box.path = box_path)
+  }, .libPaths(), getOption("box.path"))
+  on_worker <- parallel::clusterCall(cluster, run_drawing, drawing_spec, data, states)[[1L]]
+
+  expect_identical(on_worker, run_drawing(drawing_spec, data, states))
+  expect_identical(on_worker$estimate, first_draws(states))
+})

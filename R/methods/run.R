@@ -130,11 +130,25 @@ run_replicate <- function(spec, data, settings) {
   row
 }
 
-run_spec <- function(spec, data, settings, alpha) {
+# Replicate b (in the order of data$replicate) runs with rng_states[[b]] as .Random.seed, so its
+# gate and fit() draw from its own substream only; withr restores the caller's state.
+run_spec <- function(spec, data, settings, alpha, rng_states) {
   settings <- resolve_settings(spec, settings)
   settings$alpha <- alpha
   replicates <- split(data, data$replicate)
-  rows <- do.call(rbind, lapply(replicates, function(replicate) run_replicate(spec, replicate, settings)))
+  if (length(rng_states) != length(replicates)) {
+    stop("run_method() needs one RNG state per replicate: got ", length(rng_states), " for ",
+      length(replicates), " replicate(s).",
+      call. = FALSE
+    )
+  }
+  rows <- withr::with_preserve_seed(
+    lapply(seq_along(replicates), function(b) {
+      assign(".Random.seed", rng_states[[b]], envir = globalenv()) # nolint: object_name_linter.
+      run_replicate(spec, replicates[[b]], settings)
+    })
+  )
+  rows <- do.call(rbind, rows)
   rownames(rows) <- NULL
   rows
 }

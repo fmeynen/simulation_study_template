@@ -9,7 +9,7 @@ box::use(
   R/scenarios,
   R/store,
   ./cluster[default_n_cores, map_tasks, start_cluster],
-  ./rng[rng_scheme_version],
+  ./rng[replicate_states, rng_scheme_version],
 )
 
 required_settings <- c("name", "grid", "B", "seed_base", "methods", "alpha")
@@ -157,6 +157,7 @@ plan_scenario <- function(scenario, settings, specs) {
       B = settings$B,
       alpha = settings$alpha,
       generated_path = if (is.na(generated$reason)) generated$path else NULL,
+      analysis_states = replicate_states(settings$seed_base, scenario$scenario_id, "analysis", as.integer(settings$B)),
       methods = lapply(missing, function(unit) list(name = unit$method, overrides = unit$overrides))
     )
   }

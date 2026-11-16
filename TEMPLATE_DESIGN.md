@@ -126,7 +126,7 @@ Every folder under `R/` is a [box](https://klmr.me/box/) module. Only functions 
 |---|---|---|
 | `scenarios` | `build_grid(...)`, `bind_grids(...)`, `validate_grid(grid)` | Cartesian expansion, type checks, `scenario_id` numbering, rejection of renamed values with a helpful message |
 | `generate` | `generate_scenario(scenario, B, rng_states)` → long data frame with a fixed column set; `name`, `version`, `data_schema_version` | The data-generating model, dropout/missingness, transformations |
-| `methods` | `registry()`, `run_method(method, data, settings, alpha)` → result rows; `resolve_settings(method, settings)` | Each method's preparation, fit, extraction, convergence rules; one error boundary per replicate |
+| `methods` | `registry()`, `run_method(method, data, settings, alpha, rng_states)` → result rows; `resolve_settings(method, settings)` | Each method's preparation, fit, extraction, convergence rules; one error boundary per replicate |
 | `pipeline` | `run_experiment(settings)` → handle to the stored results; `default_n_cores()` | Stage order, RNG streams, `map_tasks()`, progress messages, calling `store` |
 | `aggregate` | `aggregate_results(results, scenarios, alpha)` → one row per scenario × method | Performance metrics (bias, MSE, coverage, type I error, power, convergence shares, run time) and their eligibility rules |
 | `store` | `cached(kind, key, compute, source, source_version, schema_versions, time_seconds)`, `lookup(kind, key, source)`, `hash_key(key)`, `results_root()`, `data_root()`, `save_run(...)`, `load_run(experiment, run_key)`, `load_summary(experiment, run_key, smoke)`, `prune(keep, dry_run = TRUE)`, `default_keep()`, `list_files()` | Paths, key hashing, the SQLite index, md5 checks, atomic writes (Section 9) |
@@ -190,8 +190,9 @@ spec <- list(
 `methods/__init__.R` exports:
 
 - `registry()`: all specs, keyed by name. Adding a method = adding a folder and one line here.
-- `run_method(method, data, settings, alpha)`: merges defaults with settings, then validates,
-  prepares, fits and extracts **inside one `tryCatch()`**. Any error becomes a standard failure
+- `run_method(method, data, settings, alpha, rng_states)`: merges defaults with settings, then
+  validates, prepares, fits and extracts **inside one `tryCatch()`**, with replicate b's analysis
+  RNG state (`rng_states[[b]]`) as `.Random.seed`; the caller's RNG state is restored. Any error becomes a standard failure
   row (`status = "failure"`, `converged = FALSE`, message in `error_message`), so one failing
   replicate never stops a scenario.
 
@@ -224,7 +225,8 @@ only the rest (Section 9).
 
 - L'Ecuyer-CMRG streams derived from one `seed_base` in the settings.
 - Scenario *s* owns one stream per stage: generation and analysis (for methods that draw random
-  numbers, such as imputation).
+  numbers, such as imputation). The main process derives a scenario's analysis states and sends
+  them with its task, so a stochastic method gives the same rows in serial and parallel runs.
 - Replicate *b* uses substream *b* of its scenario's stream. Draws therefore do not depend on B,
   on `n_cores`, or on the order tasks run in.
 - Streams follow `scenario_id`. `bind_grids()` appends grids, so adding a grid at the end keeps
