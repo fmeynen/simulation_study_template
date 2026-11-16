@@ -30,7 +30,7 @@ convergence shares and the mean run time per scenario x method.
 
 | Experiment | Question | Smoke run | Full run |
 |---|---|---|---|
-| `toy_two_arm` (main) | How do Welch, Wilcoxon, a Huber M-estimate and a permutation test compare on normal and skewed data? | 2 scenarios, B = 3: 1 s (serial) | 13 scenarios, B = 2000: 2.3 min (parallel, 3 workers); about 4 min serial (estimate) |
+| `toy_two_arm` (main) | How do Welch, Wilcoxon, a Huber M-estimate and a permutation test compare on normal and skewed data? | 2 scenarios, B = 3: 1 s (serial) | 13 scenarios, B = 2000: 1.9 min (parallel, 3 workers); 2.8 min serial |
 
 Run times measured on 2026-11-16 on a Windows 11 laptop (4 physical cores, R 4.6.1) with an
 empty store, without R start-up (3 s). A rerun that reuses every stored file takes a few seconds.

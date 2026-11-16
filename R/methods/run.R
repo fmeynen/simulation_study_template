@@ -24,10 +24,18 @@ resolve_settings <- function(spec, settings) {
   utils::modifyList(spec$defaults, as.list(settings))
 }
 
-# One row of the fixed columns, all NA, with the right types.
-empty_row <- function() {
-  row <- lapply(result_columns, function(type) vector(type, 1L)[NA_integer_])
-  as.data.frame(row, stringsAsFactors = FALSE)
+# One row of the fixed columns as a plain list, all NA, with the right types. Rows are lists, not
+# data frames: the rows of a result unit become one data frame at the end (bind_rows()), which is
+# much faster.
+empty_row <- lapply(result_columns, function(type) vector(type, 1L)[NA_integer_])
+
+# The rows of a result unit (a list of rows from run_replicate()) bound into one data frame of
+# result_columns. A value of the wrong type stops here (vapply()).
+bind_rows <- function(rows) {
+  columns <- Map(function(name, type) {
+    vapply(rows, function(row) row[[name]], vector(type, 1L), USE.NAMES = FALSE)
+  }, names(result_columns), result_columns)
+  as.data.frame(columns, stringsAsFactors = FALSE, optional = TRUE)
 }
 
 # The fit outputs, checked against the contract. A broken contract is a bug in the method, so it
@@ -98,11 +106,11 @@ convergence_status <- function(converged, singular, warned) {
   }
 }
 
-# One result row: a skipped row (keys and alpha only), a failure row or the fit's values.
+# One result row, as a list: a skipped row (keys and alpha only), a failure row or the fit's values.
 run_replicate <- function(spec, data, settings) {
   start <- proc.time()[["elapsed"]]
   outcome <- call_fit(spec, data, settings)
-  row <- empty_row()
+  row <- empty_row
   if (outcome$skipped) {
     row$status <- "skipped_by_config"
     row$convergence_status <- "skipped"
@@ -150,7 +158,5 @@ run_spec <- function(spec, data, settings, alpha, rng_states) {
       run_replicate(spec, replicate, settings)
     }, replicates, numbers)
   )
-  rows <- do.call(rbind, rows)
-  rownames(rows) <- NULL
-  rows
+  bind_rows(rows)
 }

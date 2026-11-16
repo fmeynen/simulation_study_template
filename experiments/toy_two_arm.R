@@ -3,10 +3,8 @@
 #   (iterative_fit) and a permutation test of the mean difference do on normal and skewed
 #   (lognormal) data?
 # Run time (measured 2026-11-16, Windows 11 laptop, 4 physical cores, R 4.6.1, empty store):
-#   smoke 1 s (serial); full 2.3 min in parallel with default_n_cores() = 3 workers (with R
-#   start-up). Serial not measured since permutation was added: about 4 min (2.6 min before, plus
-#   about 3 ms per permutation replicate). A rerun that reuses every stored file takes a few
-#   seconds.
+#   smoke 1 s (serial); full 1.9 min in parallel with default_n_cores() = 3 workers, 2.8 min
+#   serial (without R start-up). A rerun that reuses every stored file takes a few seconds.
 
 box::use(R/scenarios, R/pipeline)
 

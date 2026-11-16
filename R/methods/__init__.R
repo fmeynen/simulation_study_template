@@ -59,6 +59,8 @@
 #   - Stops when a replicate number in data has no state in rng_states.
 #   - Stops when fit() returns a name outside the list above, or a value that is not length 1
 #     (a bug in the method, so not a failure row).
+#   - Stops when a key or alpha does not have the type of its result column (scenario_id and
+#     replicate integer, alpha double).
 # Never:
 #   - Reads or writes files.
 # Tests: tests/testthat/test-method-contract.R
