@@ -25,8 +25,9 @@
 #   - Stops on missing or unknown columns, naming them.
 #   - Stops on a value of the wrong type, naming the column and the expected type.
 #   - Stops on a renamed value, naming the value to use instead.
+#   - validate_grid() stops on a grid with no rows.
 #   - bind_grids() stops when the grids have different columns, or when a grid's scenario_ids are
-#     not 1..k (a subset of a grid); subset the bound grid instead.
+#     not 1..k (a subset of a grid); subset the bound grid instead; or when called without grids.
 # Never:
 #   - Reads or writes files.
 # Tests: tests/testthat/test-scenarios.R

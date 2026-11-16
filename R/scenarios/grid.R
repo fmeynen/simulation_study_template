@@ -22,6 +22,9 @@ build_grid <- function(...) {
 
 bind_grids <- function(...) {
   grids <- list(...)
+  if (length(grids) == 0L) {
+    stop("bind_grids() needs at least one grid.", call. = FALSE)
+  }
   columns <- names(grids[[1L]])
   for (i in seq_along(grids)) {
     grid <- grids[[i]]

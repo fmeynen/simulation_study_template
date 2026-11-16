@@ -56,20 +56,16 @@ check_settings <- function(settings) {
   if ("smoke" %in% names(settings) && !(isTRUE(settings$smoke) || isFALSE(settings$smoke))) {
     stop("Setting 'smoke' must be TRUE or FALSE.", call. = FALSE)
   }
+  duplicate_methods <- unique(settings$methods[duplicated(settings$methods)])
+  if (length(duplicate_methods) > 0L) {
+    stop("Duplicate method(s) in settings$methods: ", quote_names(duplicate_methods), ".", call. = FALSE)
+  }
   check_registered(settings$methods)
   if ("parallel" %in% names(settings) && !(isTRUE(settings$parallel) || isFALSE(settings$parallel))) {
     stop("Setting 'parallel' must be TRUE or FALSE.", call. = FALSE)
   }
   if ("n_cores" %in% names(settings) && !(is_whole(settings$n_cores) && settings$n_cores >= 1)) {
     stop("Setting 'n_cores' must be a positive whole number.", call. = FALSE)
-  }
-  unregistered <- setdiff(settings$methods, names(methods$registry()))
-  if (length(unregistered) > 0L) {
-    stop(
-      "Method(s) not registered: ", quote_names(unregistered),
-      ". Registered methods: ", quote_names(names(methods$registry())), ".",
-      call. = FALSE
-    )
   }
   unused <- setdiff(names(settings$method_settings), settings$methods)
   if (length(unused) > 0L) {

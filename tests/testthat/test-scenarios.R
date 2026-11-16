@@ -29,6 +29,10 @@ test_that("bind_grids() stops when the grids have different columns", {
   expect_error(scenarios$bind_grids(first, other), "different columns")
 })
 
+test_that("bind_grids() stops when called without grids", {
+  expect_error(scenarios$bind_grids(), "needs at least one grid")
+})
+
 test_that("bind_grids() stops on a grid whose scenario_ids are not 1..k, which binding would renumber", {
   first <- scenarios$build_grid(n = c(10, 20, 50), effect = 0, distribution = "normal")
   extra <- scenarios$build_grid(n = 200, effect = 0, distribution = "lognormal")
@@ -40,6 +44,12 @@ test_that("validate_grid() accepts a built grid and returns it", {
   grid <- scenarios$build_grid(n = 10, effect = c(0, 1), distribution = c("normal", "lognormal"))
 
   expect_identical(scenarios$validate_grid(grid), grid)
+})
+
+test_that("validate_grid() stops on an empty grid", {
+  grid <- scenarios$build_grid(n = 10, effect = 0, distribution = "normal")[FALSE, ]
+
+  expect_error(scenarios$validate_grid(grid), "scenario grid must have at least one row")
 })
 
 test_that("validate_grid() stops on values of the wrong type, naming the column and the type", {
