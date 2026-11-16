@@ -64,8 +64,9 @@ test_that("iterative_fit is the mean difference without outliers and resists an 
 })
 
 test_that("iterative_fit with a tiny max_iterations gives not_converged rows with a warning", {
+  data <- toy_data(B = 3L)
   rows <- methods$run_method(
-    "iterative_fit", toy_data(B = 3L), list(max_iterations = 1L), alpha = 0.05, rng_states = lecuyer_states(1L, 3L)
+    "iterative_fit", data, list(max_iterations = 1L), alpha = 0.05, rng_states = replicate_rng_states(data)
   )
 
   expect_identical(rows$status, rep("success", 3L))
@@ -75,8 +76,9 @@ test_that("iterative_fit with a tiny max_iterations gives not_converged rows wit
 })
 
 test_that("iterative_fit skips replicates with more than max_n observations per arm", {
+  data <- toy_data(B = 2L)
   rows <- methods$run_method(
-    "iterative_fit", toy_data(B = 2L), list(max_n = 5), alpha = 0.05, rng_states = lecuyer_states(1L, 2L)
+    "iterative_fit", data, list(max_n = 5), alpha = 0.05, rng_states = replicate_rng_states(data)
   )
 
   expect_identical(rows$status, rep("skipped_by_config", 2L))

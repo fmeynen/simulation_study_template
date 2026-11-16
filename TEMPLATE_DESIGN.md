@@ -192,9 +192,9 @@ spec <- list(
 - `registry()`: all specs, keyed by name. Adding a method = adding a folder and one line here.
 - `run_method(method, data, settings, alpha, rng_states)`: merges defaults with settings, then
   validates, prepares, fits and extracts **inside one `tryCatch()`**, with replicate b's analysis
-  RNG state (`rng_states[[b]]`) as `.Random.seed`; the caller's RNG state is restored. Any error becomes a standard failure
-  row (`status = "failure"`, `converged = FALSE`, message in `error_message`), so one failing
-  replicate never stops a scenario.
+  RNG state (`rng_states[[b]]`) as `.Random.seed`; the caller's RNG state is restored. Any error
+  becomes a standard failure row (`status = "failure"`, `converged = FALSE`, message in
+  `error_message`), so one failing replicate never stops a scenario.
 
 Rules carried over from RealiseD:
 
@@ -225,8 +225,8 @@ only the rest (Section 9).
 
 - L'Ecuyer-CMRG streams derived from one `seed_base` in the settings.
 - Scenario *s* owns one stream per stage: generation and analysis (for methods that draw random
-  numbers, such as imputation). The main process derives a scenario's analysis states and sends
-  them with its task, so a stochastic method gives the same rows in serial and parallel runs.
+  numbers, such as imputation). The main process derives a scenario's RNG states and sends them
+  with its task, so a stochastic method gives the same rows in serial and parallel runs.
 - Replicate *b* uses substream *b* of its scenario's stream. Draws therefore do not depend on B,
   on `n_cores`, or on the order tasks run in.
 - Streams follow `scenario_id`. `bind_grids()` appends grids, so adding a grid at the end keeps

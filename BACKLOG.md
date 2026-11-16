@@ -56,3 +56,10 @@ All items are closed; outcomes are under Verified and Known limitations.
 
 - Evaluate the `box.linters` package as a box-aware replacement for `object_usage_linter`, which is
   off because of false positives with box imports (docs/adr/0001-object-usage-linter-off.md).
+- The loop that runs each replicate with its RNG state (`assign(".Random.seed", ...)` inside
+  `withr::with_preserve_seed()`) has four copies: `R/generate/toy.R`, `R/methods/run.R`,
+  `first_draws()` in `tests/testthat/helper-rng.R` and the inline `second_draws` in
+  `tests/testthat/test-method-contract.R`. Possible fix: keep the two production copies (each
+  module keeps its own RNG invariant, and a shared helper would need a new module because
+  `methods` cannot import `pipeline`), and remove the test copy by generalising
+  `first_draws(states, draw)` so the contract test reuses it (review of #21).

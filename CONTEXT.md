@@ -184,6 +184,12 @@ _Avoid_: convergence criterion, termination rule.
 analysis), and replicate b uses its substream b.
 _Avoid_: seed (a seed is the single number `seed_base`).
 
+**RNG state**: one `.Random.seed` vector: the start of a replicate's substream of one stage's
+stream. `generate_scenario()` and `run_method()` take a list of them (`rng_states`), and
+replicate b runs with `rng_states[[b]]`; the main process derives them (generation and analysis
+states) and sends them with the task.
+_Avoid_: seed (a seed is the single number `seed_base`).
+
 **Study under test**: the study-specific values the generic tests use, all in
 `tests/testthat/helper-study.R`: the main experiment's name, a small scenario grid, the methods to
 run and a method-settings override. A new study changes that file, not the generic tests.

@@ -151,13 +151,16 @@ plan_scenario <- function(scenario, settings, specs) {
   task <- NULL
   if (length(missing) > 0L) {
     generated <- store$lookup("generated", key, generate$name)
+    found <- is.na(generated$reason)
+    B <- as.integer(settings$B)
+    states <- function(stage) replicate_states(settings$seed_base, scenario$scenario_id, stage, B)
     task <- list(
       scenario = scenario,
-      seed_base = settings$seed_base,
-      B = settings$B,
+      B = B,
       alpha = settings$alpha,
-      generated_path = if (is.na(generated$reason)) generated$path else NULL,
-      analysis_states = replicate_states(settings$seed_base, scenario$scenario_id, "analysis", as.integer(settings$B)),
+      generated_path = if (found) generated$path else NULL,
+      generation_states = if (found) NULL else states("generation"),
+      analysis_states = states("analysis"),
       methods = lapply(missing, function(unit) list(name = unit$method, overrides = unit$overrides))
     )
   }

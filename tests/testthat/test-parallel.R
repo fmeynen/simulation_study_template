@@ -129,12 +129,6 @@ test_that("the smoke run of the study experiment runs with parallel = TRUE", {
 })
 
 test_that("a method whose fit() draws gives the same rows on a PSOCK worker as in this process", {
-  drawing_spec <- list(
-    name = "drawing",
-    version = 1L,
-    defaults = list(),
-    fit = function(data, settings) list(estimate = stats::rnorm(1L))
-  )
   environment(drawing_spec$fit) <- globalenv()
   data <- data.frame(scenario_id = 1L, replicate = rep(1:3, each = 2L), y = 0)
   states <- lecuyer_states(11L, 3L)

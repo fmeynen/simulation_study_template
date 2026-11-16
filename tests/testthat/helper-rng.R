@@ -10,10 +10,20 @@ lecuyer_states <- function(seed, B) {
   states
 }
 
-# The analysis RNG states for methods$run_method() on data: one per replicate of data.
+# The RNG states for methods$run_method() on data: replicate b gets state b, for b in 1..the
+# largest replicate number in data.
 replicate_rng_states <- function(data, seed = 1L) {
-  lecuyer_states(seed, length(unique(data$replicate)))
+  lecuyer_states(seed, max(data$replicate))
 }
+
+# A method whose fit() draws: its estimate is one stats::rnorm() draw, so it shows which RNG state
+# fit() ran with. Not registered; tests pass it to methods$run_method() as a spec.
+drawing_spec <- list(
+  name = "drawing",
+  version = 1L,
+  defaults = list(),
+  fit = function(data, settings) list(estimate = stats::rnorm(1L))
+)
 
 # The first draw of stats::rnorm() from each of states, leaving the caller's RNG state unchanged.
 first_draws <- function(states) {

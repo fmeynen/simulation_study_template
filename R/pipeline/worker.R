@@ -4,16 +4,17 @@
 box::use(
   R/generate,
   R/methods,
-  ./rng[replicate_states],
 )
 
 elapsed_since <- function(start) {
   proc.time()[["elapsed"]] - start
 }
 
-# task: list(scenario (a grid row), seed_base, B, alpha, generated_path (the stored generated
-# data, or NULL to generate it), analysis_states (the scenario's analysis RNG states, one per
-# replicate), methods (list of list(name, overrides))).
+# task: list(scenario (a grid row), B, alpha, generated_path (the stored generated data, or NULL
+# to generate it), generation_states (the scenario's generation RNG states, one per replicate;
+# NULL when generated_path is set), analysis_states (its analysis RNG states, one per
+# replicate), methods (list of list(name, overrides))). The main process derives the states, so
+# the worker draws exactly what it would.
 # -> list(data (NULL when read from generated_path), data_seconds, units (named by method:
 #    list(rows, seconds)))
 compute_task <- function(task) {
@@ -25,9 +26,7 @@ compute_task <- function(task) {
 compute <- function(task) {
   start <- proc.time()[["elapsed"]]
   if (is.null(task$generated_path)) {
-    B <- as.integer(task$B)
-    states <- replicate_states(task$seed_base, task$scenario$scenario_id, "generation", B)
-    data <- generate$generate_scenario(task$scenario, B, states)
+    data <- generate$generate_scenario(task$scenario, task$B, task$generation_states)
     generated <- data
   } else {
     data <- readRDS(task$generated_path)

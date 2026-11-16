@@ -20,8 +20,9 @@ for (name in names(methods$registry())) {
   })
 
   test_that(paste0(name, ": run_method() returns one row per replicate with the fixed columns and types"), {
+    data <- contract_data(B = 4L)
     rows <- methods$run_method(
-      name, contract_data(B = 4L), settings = list(), alpha = 0.05, rng_states = lecuyer_states(1L, 4L)
+      name, data, settings = list(), alpha = 0.05, rng_states = replicate_rng_states(data)
     )
 
     expect_identical(names(rows), names(methods$result_columns))
@@ -49,8 +50,9 @@ for (name in names(methods$registry())) {
       spec$fit(data, settings)
     }
 
+    data <- contract_data(B = 3L)
     rows <- methods$run_method(
-      broken, contract_data(B = 3L), settings = list(), alpha = 0.05, rng_states = lecuyer_states(1L, 3L)
+      broken, data, settings = list(), alpha = 0.05, rng_states = replicate_rng_states(data)
     )
 
     expect_identical(vapply(rows, typeof, character(1L)), methods$result_columns)
@@ -72,8 +74,9 @@ for (name in names(methods$registry())) {
       spec$fit(data, settings)
     }
 
+    data <- contract_data(B = 2L)
     rows <- expect_no_warning(methods$run_method(
-      noisy, contract_data(B = 2L), settings = list(), alpha = 0.05, rng_states = lecuyer_states(1L, 2L)
+      noisy, data, settings = list(), alpha = 0.05, rng_states = replicate_rng_states(data)
     ))
 
     expect_identical(rows$warning_message, rep("first warning; second warning", 2L))
@@ -88,8 +91,9 @@ for (name in names(methods$registry())) {
       spec$fit(data, settings)
     }
 
+    data <- contract_data(B = 3L)
     rows <- methods$run_method(
-      gated, contract_data(B = 3L), settings = list(), alpha = 0.05, rng_states = lecuyer_states(1L, 3L)
+      gated, data, settings = list(), alpha = 0.05, rng_states = replicate_rng_states(data)
     )
 
     expect_identical(vapply(rows, typeof, character(1L)), methods$result_columns)
@@ -120,8 +124,9 @@ for (name in names(methods$registry())) {
         values
       }
 
+      data <- contract_data(B = 2L)
       rows <- methods$run_method(
-        claimed, contract_data(B = 2L), settings = list(), alpha = 0.05, rng_states = lecuyer_states(1L, 2L)
+        claimed, data, settings = list(), alpha = 0.05, rng_states = replicate_rng_states(data)
       )
 
       expect_identical(rows$convergence_status, rep(case$status, 2L), info = case$status)
@@ -129,8 +134,9 @@ for (name in names(methods$registry())) {
   })
 
   test_that(paste0(name, ": its own rows have a convergence_status that fits their columns"), {
+    data <- contract_data(B = 4L)
     rows <- methods$run_method(
-      name, contract_data(B = 4L), settings = list(), alpha = 0.05, rng_states = lecuyer_states(1L, 4L)
+      name, data, settings = list(), alpha = 0.05, rng_states = replicate_rng_states(data)
     )
 
     expected <- ifelse(!rows$converged, "not_converged",
@@ -168,8 +174,9 @@ test_that("run_method() merges the method's defaults with the overrides", {
 })
 
 test_that("run_method() leaves NA in the columns a method does not return", {
+  data <- contract_data(B = 2L)
   rows <- methods$run_method(
-    scaled_spec, contract_data(B = 2L), settings = list(), alpha = 0.05, rng_states = lecuyer_states(1L, 2L)
+    scaled_spec, data, settings = list(), alpha = 0.05, rng_states = replicate_rng_states(data)
   )
 
   expect_identical(rows$se, rep(NA_real_, 2L))
@@ -182,8 +189,9 @@ test_that("run_method() passes alpha to fit() as settings$alpha", {
   spec <- scaled_spec
   spec$fit <- function(data, settings) list(estimate = settings$alpha)
 
+  data <- contract_data(B = 2L)
   rows <- methods$run_method(
-    spec, contract_data(B = 2L), settings = list(), alpha = 0.1, rng_states = lecuyer_states(1L, 2L)
+    spec, data, settings = list(), alpha = 0.1, rng_states = replicate_rng_states(data)
   )
 
   expect_identical(rows$estimate, c(0.1, 0.1))
@@ -212,8 +220,9 @@ test_that("run_method() stops on unknown settings, an alpha setting and unknown 
 })
 
 test_that("run_method() stops on a method name that is not registered, listing the registered ones", {
+  data <- contract_data()
   expect_error(
-    methods$run_method("no_such_method", contract_data(), list(), 0.05, lecuyer_states(1L, 4L)),
+    methods$run_method("no_such_method", data, list(), 0.05, replicate_rng_states(data)),
     paste0("'no_such_method'.*", study_methods[[1L]])
   )
 })
@@ -242,22 +251,15 @@ test_that("an error in the gate, or a gate that is not TRUE or FALSE, gives a fa
   spec <- scaled_spec
   spec$applies <- function(data, settings) if (data$replicate[1L] == 1L) stop("gate broke") else NA
 
+  data <- contract_data(B = 2L)
   rows <- methods$run_method(
-    spec, contract_data(B = 2L), settings = list(), alpha = 0.05, rng_states = lecuyer_states(1L, 2L)
+    spec, data, settings = list(), alpha = 0.05, rng_states = replicate_rng_states(data)
   )
 
   expect_identical(rows$status, c("failure", "failure"))
   expect_identical(rows$error_message[1L], "gate broke")
   expect_match(rows$error_message[2L], "applies() must return TRUE or FALSE", fixed = TRUE)
 })
-
-# A method whose fit() draws: its estimate is one draw, so it shows which RNG state fit() ran with.
-drawing_spec <- list(
-  name = "drawing",
-  version = 1L,
-  defaults = list(),
-  fit = function(data, settings) list(estimate = stats::rnorm(1L))
-)
 
 test_that("replicate b's fit() draws from rng_states[[b]] only, whatever B and the caller's state", {
   states <- lecuyer_states(5L, 4L)
@@ -269,6 +271,16 @@ test_that("replicate b's fit() draws from rng_states[[b]] only, whatever B and t
 
   expect_identical(four$estimate, first_draws(states))
   expect_identical(two$estimate, four$estimate[1:2])
+})
+
+test_that("replicate b gets rng_states[[b]] by its number, so a subset of replicates reruns the same draws", {
+  data <- contract_data(B = 4L)
+  states <- lecuyer_states(5L, 4L)
+
+  subset <- methods$run_method(drawing_spec, data[data$replicate %in% 3:4, ], list(), 0.05, rng_states = states)
+
+  expect_identical(subset$replicate, 3:4)
+  expect_identical(subset$estimate, first_draws(states)[3:4])
 })
 
 test_that("applies() runs with the replicate's RNG state, and fit() carries on its stream", {
@@ -295,9 +307,9 @@ test_that("run_method() leaves the caller's RNG state unchanged, also when fit()
   expect_identical(.Random.seed, before)
 })
 
-test_that("run_method() stops when the number of RNG states is not the number of replicates", {
+test_that("run_method() stops when a replicate has no RNG state", {
   expect_error(
     methods$run_method(drawing_spec, contract_data(B = 3L), list(), 0.05, rng_states = lecuyer_states(5L, 2L)),
-    "one RNG state per replicate"
+    "no RNG state for replicate(s) 3", fixed = TRUE
   )
 })
