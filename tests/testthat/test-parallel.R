@@ -7,11 +7,11 @@ box::use(R/pipeline, R/scenarios, R/store)
 parallel_settings <- function(parallel = FALSE, n_cores = 2L) {
   list(
     name = "parallel_test",
-    grid = scenarios$build_grid(n = c(5, 8), effect = c(0, 1), distribution = c("normal", "lognormal")),
+    grid = scenarios$bind_grids(study_grid(), study_grid()), # 8 scenarios: study_grid() twice
     B = 3L,
     seed_base = 808L,
-    methods = c("welch_t", "wilcoxon", "iterative_fit"),
-    method_settings = list(iterative_fit = list(max_iterations = 50L)),
+    methods = study_methods,
+    method_settings = list(),
     alpha = 0.05,
     parallel = parallel,
     n_cores = n_cores
@@ -80,7 +80,7 @@ test_that("a parallel run resumes the units a serial run stored, and vice versa"
   all_settings <- parallel_settings(parallel = TRUE)
   second <- run_in_root(all_settings)
 
-  expect_identical(second$units$status, rep(c("skipped_existing", "success"), each = 12L))
+  expect_identical(second$units$status, rep(c("skipped_existing", "success"), each = 4L * length(study_methods)))
   expect_identical(second$run$results[seq_len(nrow(first$run$results)), ], first$run$results)
 })
 
@@ -113,10 +113,10 @@ test_that("a parallel run leaves the caller's RNG state unchanged", {
   expect_identical(.Random.seed, before)
 })
 
-test_that("the toy smoke experiment runs with parallel = TRUE", {
+test_that("the smoke run of the study experiment runs with parallel = TRUE", {
   local_results_root()
   env <- new.env()
-  sys.source(file.path(repo_root, "experiments", "toy_two_arm.R"), envir = env)
+  sys.source(file.path(repo_root, "experiments", paste0(study_experiment, ".R")), envir = env)
   settings <- env$settings(smoke = TRUE)
   settings$parallel <- TRUE
   settings$n_cores <- 2L

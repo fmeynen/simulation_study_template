@@ -1,6 +1,7 @@
 box::use(R/store)
 
-experiment_file <- file.path(repo_root, "experiments", "toy_two_arm.R")
+# The study experiment (helper-study.R).
+experiment_file <- file.path(repo_root, "experiments", paste0(study_experiment, ".R"))
 
 test_that("sourcing an experiment defines settings() and does not run it", {
   env <- new.env()
@@ -28,7 +29,7 @@ test_that("an experiment run as a script with smoke settings reports the aggrega
   script <- withr::local_tempfile(fileext = ".R")
   writeLines(
     c(
-      "source('experiments/toy_two_arm.R')",
+      paste0("source('experiments/", study_experiment, ".R')"),
       "run <- pipeline$run_experiment(settings(smoke = TRUE))",
       "cat('aggregation rows:', nrow(run$aggregation), '\n')"
     ),
@@ -42,12 +43,16 @@ test_that("an experiment run as a script with smoke settings reports the aggrega
 
   expect_null(attr(output, "status"))
   expect_true(any(grepl("type_i_error", output, fixed = TRUE)))
-  expect_true(any(grepl("aggregation rows: 6", output, fixed = TRUE)))
+  env <- new.env()
+  source(experiment_file, local = env)
+  smoke <- env$settings(smoke = TRUE)
+  n_rows <- nrow(smoke$grid) * length(smoke$methods)
+  expect_true(any(grepl(paste("aggregation rows:", n_rows), output, fixed = TRUE)))
 
-  run_dirs <- list.dirs(file.path(root, "runs", "toy_two_arm"), recursive = FALSE)
+  run_dirs <- list.dirs(file.path(root, "runs", study_experiment), recursive = FALSE)
   expect_length(run_dirs, 1L)
   key <- basename(run_dirs)
-  summaries <- list.files(file.path(root, "summaries", "toy_two_arm"))
+  summaries <- list.files(file.path(root, "summaries", study_experiment))
   expect_setequal(summaries, paste0(key, c("_smoke.csv", "_smoke.json")))
 })
 
@@ -63,16 +68,9 @@ test_that("a run with full settings (B and grid shrunk) gets a summary without _
 
   expect_identical(basename(run$summary_csv), paste0(run$run_key, ".csv"))
   expect_identical(basename(run$summary_json), paste0(run$run_key, ".json"))
-  expect_identical(run$summary_csv, file.path(root, "summaries", "toy_two_arm", paste0(run$run_key, ".csv")))
+  expect_identical(run$summary_csv, file.path(root, "summaries", study_experiment, paste0(run$run_key, ".csv")))
   versions <- store$load_run(run$experiment, run$run_key)$manifest$versions
   expect_false(identical(store$run_key(env$settings(smoke = TRUE), versions), run$run_key))
-})
-
-test_that("toy_two_arm runs welch_t, wilcoxon and iterative_fit", {
-  env <- new.env()
-  source(experiment_file, local = env)
-
-  expect_identical(env$settings()$methods, c("welch_t", "wilcoxon", "iterative_fit"))
 })
 
 test_that("rerunning the smoke experiment recomputes nothing: every unit is skipped_existing", {
