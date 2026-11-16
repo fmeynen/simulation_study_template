@@ -1,7 +1,7 @@
 # Keys: hash_key() is an xxhash64 of a canonicalised list; the run key hashes the settings and versions.
 
-# Settings that do not change results, so they are never part of a key.
-unkeyed_settings <- c("parallel", "n_cores")
+# Settings that do not change results or are represented by versions, so they are never keyed raw.
+unkeyed_settings <- c("parallel", "n_cores", "method_settings")
 
 # Rebuilds every vector from scratch (x * 1, x & TRUE, vapply()), so ALTREP forms such as
 # compact sequences (1:3) serialise like ordinary vectors; serializeVersion 3 keeps them apart.

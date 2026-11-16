@@ -54,7 +54,7 @@ save_inputs <- function(inputs) {
 test_that("the run key is pinned for a fixed input", {
   # This literal guards key stability across R and package versions (digest, serialisation).
   # Never regenerate it to make this test pass: a changed key orphans every stored run.
-  expect_identical(store$run_key(key_settings(), key_versions()), "d1bcb35b8c7aa1e7")
+  expect_identical(store$run_key(key_settings(), key_versions()), "af8decbf0d949513")
 })
 
 test_that("the run key does not depend on the order of settings, top level or nested", {
@@ -312,12 +312,14 @@ index_rows <- function(root) {
 
 test_that("hash_key() gives 16 hex characters and run_key() is the hash of settings and versions", {
   key <- store$hash_key(list(a = 1, b = "x"))
+  settings <- key_settings()
+  settings <- settings[setdiff(names(settings), c("parallel", "n_cores", "method_settings"))]
 
   expect_match(key, "^[0-9a-f]{16}$")
   expect_identical(store$hash_key(list(b = "x", a = 1L)), key)
   expect_identical(
     store$run_key(key_settings(), key_versions()),
-    store$hash_key(list(settings = key_settings(), versions = key_versions()))
+    store$hash_key(list(settings = settings, versions = key_versions()))
   )
 })
 
