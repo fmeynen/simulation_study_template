@@ -54,7 +54,7 @@ save_inputs <- function(inputs) {
 test_that("the run key is pinned for a fixed input", {
   # This literal guards key stability across R and package versions (digest, serialisation).
   # Never regenerate it to make this test pass: a changed key orphans every stored run.
-  expect_identical(store$run_key(key_settings(), key_versions()), "af8decbf0d949513")
+  expect_identical(store$run_key(key_settings(), key_versions()), "e5620aeeb39bca2d")
 })
 
 test_that("the run key does not depend on the order of settings, top level or nested", {

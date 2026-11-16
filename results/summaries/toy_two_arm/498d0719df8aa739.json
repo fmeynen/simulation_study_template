@@ -1,6 +1,6 @@
 {
   "experiment": "toy_two_arm",
-  "run_key": "a639607078db9abf",
+  "run_key": "498d0719df8aa739",
   "smoke": false,
   "settings": {
     "name": "toy_two_arm",
@@ -130,6 +130,6 @@
     "aggregation": 1,
     "rng_scheme": 1
   },
-  "created_at": "2026-11-16T16:32:08+01:00",
-  "git_commit": "0684e9d0df721663981b5824fc29de02aca192f2"
+  "created_at": "2026-11-16T16:59:51+01:00",
+  "git_commit": "3adde6332c8b4f8ec9bbce0eec39e5732440391d"
 }
