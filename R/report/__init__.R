@@ -18,10 +18,10 @@
 #     where at least one method has a value of `metric` (the scenario parameters, in table
 #     order), then one column per method (in order of first appearance) holding `metric`.
 #   plot_metric(aggregation, metric, x = NULL) -> ggplot
-#     `metric` against the scenario parameter `x` (NULL: the first one), one line and colour per
-#     method (legend in order of first appearance), faceted by the other scenario parameters
-#     that vary among the rows with a value. Rows where `metric` is NA are left out. Uses
-#     theme_report().
+#     `metric` against the scenario parameter `x` (NULL: the first one), one line and point per
+#     method, each with a colour, point shape and line type. Their shared legend is in order of
+#     first appearance. Faceted by the other scenario parameters that vary among the rows with a
+#     value. Rows where `metric` is NA are left out. Uses theme_report().
 #   theme_report() -> ggplot theme, shared by every plot of the reports.
 #
 # Column roles in an aggregation table: the columns before `method` are the scenario columns

@@ -24,12 +24,15 @@ plot_metric <- function(aggregation, metric, x = NULL) {
 
   plot <- ggplot2::ggplot(
     data,
-    ggplot2::aes(x = .data[[x]], y = .data[[metric]], colour = .data$method, group = .data$method)
+    ggplot2::aes(
+      x = .data[[x]], y = .data[[metric]], colour = .data$method, shape = .data$method,
+      linetype = .data$method, group = .data$method
+    )
   ) +
     ggplot2::geom_line() +
     ggplot2::geom_point() +
     ggplot2::scale_colour_brewer(palette = "Dark2") +
-    ggplot2::labs(x = x, y = metric, colour = "Method") +
+    ggplot2::labs(x = x, y = metric, colour = "Method", shape = "Method", linetype = "Method") +
     theme_report()
   if (length(facets) > 0L) {
     plot <- plot + ggplot2::facet_wrap(facets, labeller = ggplot2::label_both)
