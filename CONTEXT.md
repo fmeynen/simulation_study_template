@@ -52,6 +52,15 @@ and its version, schema versions, creation time, git commit, run time). It canno
 the files.
 _Avoid_: database, catalogue, registry (the registry lists methods).
 
+**Kept run**: a run `store$prune()` keeps the stored files of: by default (`store$default_keep()`)
+the latest run of each experiment and every run with a full-run summary. A run refers to stored
+files through its manifest's units table (unit paths and scenario keys).
+_Avoid_: protected run, pinned run.
+
+**Prune**: `store$prune(keep, dry_run = TRUE)`: list, and with `dry_run = FALSE` delete, every
+stored file (and its index row) no kept run refers to. Run folders and summaries stay.
+_Avoid_: clean, purge, garbage collection.
+
 **Result unit**: the stored result rows of one scenario x method (all replicates), at
 `<results root>/units/<method>/<unit key>.rds`; shared by every run and experiment with the same
 key.
