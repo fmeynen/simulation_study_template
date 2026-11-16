@@ -133,6 +133,11 @@ _Avoid_: result record, fit result.
 (`store$results_root()`). Tests point it, and the data root, at a temporary folder.
 _Avoid_: output folder, results dir.
 
+**Run**: one call of `pipeline$run_experiment(settings)`: it computes or reuses the result units
+of every scenario x method, aggregates them and saves a run folder and a summary under its run
+key. Rerunning the same settings with the same versions is the same run.
+_Avoid_: job, execution, simulation run.
+
 **Run folder**: `<results root>/runs/<experiment>/<run key>/`, holding the manifest,
 `combined.rds` (result rows and grid) and `aggregation.rds` of one run; local only.
 _Avoid_: run directory, run cache.
@@ -178,6 +183,11 @@ _Avoid_: convergence criterion, termination rule.
 **Stream**: an L'Ecuyer-CMRG random-number stream; each scenario owns one per stage (generation,
 analysis), and replicate b uses its substream b.
 _Avoid_: seed (a seed is the single number `seed_base`).
+
+**Study under test**: the study-specific values the generic tests use, all in
+`tests/testthat/helper-study.R`: the main experiment's name, a small scenario grid, the methods to
+run and a method-settings override. A new study changes that file, not the generic tests.
+_Avoid_: test study, toy fixture.
 
 **Summary**: the CSV (the aggregation table) and JSON (settings, versions, run key, creation time,
 git commit) of a run under `<results root>/summaries/<experiment>/`, named by the run key; a smoke

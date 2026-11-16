@@ -117,7 +117,6 @@
 #   - load_run() stops for an unknown run, naming the experiment, the run key and the folder
 #     looked in, and saying to run experiments/<experiment>.R first. load_summary() does the
 #     same for a missing summary, naming the file looked for.
-#   - run_key() stops on a value it cannot hash (a function or an environment).
 #   - hash_key(), run_key() and cached() stop on a value they cannot hash (a function or an
 #     environment).
 #   - cached(), save_run() and prune(dry_run = FALSE) stop when SIM_STORE_READ_ONLY is "true",

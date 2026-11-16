@@ -1,8 +1,8 @@
 # The study under test: the only study-specific values the generic tests use (pipeline, parallel,
 # store clean-up, golden workflow, report, experiments, method contract). For a new study, change
 # this file (NEW_PROJECT.md step 7); the generic tests then run on your generator, grid columns,
-# methods and experiment. Tests of the toy study itself are in test-toy.R and
-# test-golden-toy_two_arm.R.
+# methods and experiment. Tests of a study's own values (its methods' results, its experiment's
+# settings) go in their own test files, which are deleted with the study.
 
 box::use(R/scenarios)
 
