@@ -4,10 +4,11 @@ box::use(
   ./key[run_key],
   ./meta[git_commit, now_iso],
   ./paths[check_experiment, check_run_key, run_dir, summary_path],
-  ./write[write_csv, write_json, write_rds],
+  ./write[check_writable, write_csv, write_json, write_rds],
 )
 
 save_run <- function(settings, versions, units, results, aggregation) {
+  check_writable()
   experiment <- check_experiment(settings$name)
   smoke <- isTRUE(settings$smoke)
   key <- run_key(settings, versions)

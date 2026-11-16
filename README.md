@@ -26,7 +26,8 @@ Rscript tests/testthat.R               # fast tests
 ```
 
 Smoke runs use `settings(smoke = TRUE)` and may be faster in serial, because starting a cluster
-costs a few seconds. Adding a value inside an existing scenario grid renumbers the scenarios and
+costs a few seconds. With `parallel = TRUE` in the settings a run uses `n_cores` workers (default:
+`pipeline$default_n_cores()`, the physical cores minus one); the results are the same as in serial. Adding a value inside an existing scenario grid renumbers the scenarios and
 changes their random draws; add new grids at the end with `bind_grids()` instead.
 
 ## Where the results are

@@ -71,6 +71,21 @@ its resolved settings and version, alpha, and the results, convergence-status an
 versions. Never `parallel`, `n_cores` or the experiment name.
 _Avoid_: unit hash, method key.
 
+**Worker**: an R process of the PSOCK cluster of a parallel run (`parallel = TRUE`). It computes
+the generated data and result rows of the scenarios it is sent and returns them; it never writes
+to the store (write guard).
+_Avoid_: node, child, slave.
+
+**Task**: the work a worker (or, in serial, the main process) does for one scenario:
+generate its data or read the stored data, then run the methods whose units are not stored yet.
+`plan_scenario()` makes it, `compute_task()` does it, the main process stores what it returns.
+Tasks run in batches (1 scenario in serial, `4 * n_cores` in parallel).
+_Avoid_: job, chunk.
+
+**Write guard**: the store's refusal to write when `SIM_STORE_READ_ONLY` is `"true"`, as it is on
+every worker, so only the main process writes stored files, run folders, summaries and the index.
+_Avoid_: lock, read-only mode.
+
 **Golden fixture**: `tests/testthat/fixtures/golden_<experiment>.rds`, the result rows of an
 experiment's golden run (no timings, timestamps or paths) and the method and shared versions; made
 only by `make_golden()`, checked by `compare_golden()`.

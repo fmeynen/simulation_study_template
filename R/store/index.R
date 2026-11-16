@@ -2,7 +2,10 @@
 # Each call opens and closes its own connection, so no lock is held between calls; writes run in a
 # transaction, and a busy timeout makes a second R session wait for the lock instead of failing.
 
-box::use(./paths[index_path])
+box::use(
+  ./paths[index_path],
+  ./write[check_writable],
+)
 
 busy_timeout_ms <- 10000L
 
@@ -34,6 +37,7 @@ lookup_file <- function(path) {
 
 # Inserts or replaces the index row of a stored file. row: a named list, one value per column.
 record_file <- function(row) {
+  check_writable()
   with_index(function(con) {
     DBI::dbWithTransaction(con, {
       DBI::dbExecute(

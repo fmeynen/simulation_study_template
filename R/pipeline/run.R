@@ -1,5 +1,6 @@
-# run_experiment(): checks the settings, then generates, analyses and aggregates, one scenario
-# at a time, in serial, reusing stored data and units; saves the run and returns its handle.
+# run_experiment(): checks the settings, then generates, analyses and aggregates, one batch of
+# scenarios at a time, in serial or on a PSOCK cluster, reusing stored data and units; saves the
+# run and returns its handle. Only this (the main) process writes to the store.
 
 box::use(
   R/aggregate,
@@ -7,11 +8,12 @@ box::use(
   R/methods,
   R/scenarios,
   R/store,
-  ./rng[replicate_states, rng_scheme_version],
+  ./cluster[default_n_cores, map_tasks, start_cluster],
+  ./rng[rng_scheme_version],
 )
 
 required_settings <- c("name", "grid", "B", "seed_base", "methods", "alpha")
-optional_settings <- c("method_settings", "smoke")
+optional_settings <- c("method_settings", "smoke", "parallel", "n_cores")
 
 quote_names <- function(x) {
   paste0("'", x, "'", collapse = ", ")
@@ -42,6 +44,12 @@ check_settings <- function(settings) {
   }
   if ("smoke" %in% names(settings) && !(isTRUE(settings$smoke) || isFALSE(settings$smoke))) {
     stop("Setting 'smoke' must be TRUE or FALSE.", call. = FALSE)
+  }
+  if ("parallel" %in% names(settings) && !(isTRUE(settings$parallel) || isFALSE(settings$parallel))) {
+    stop("Setting 'parallel' must be TRUE or FALSE.", call. = FALSE)
+  }
+  if ("n_cores" %in% names(settings) && !(is_whole(settings$n_cores) && settings$n_cores >= 1)) {
+    stop("Setting 'n_cores' must be a positive whole number.", call. = FALSE)
   }
   unregistered <- setdiff(settings$methods, names(methods$registry()))
   if (length(unregistered) > 0L) {
@@ -113,62 +121,88 @@ unit_key <- function(scenario_key, spec, overrides, settings) {
   )
 }
 
-# The data of a scenario, through the store. Called only when a unit has to be computed, so a
-# rerun that reuses every unit never reads the generated data.
-scenario_data <- function(scenario, settings, key) {
-  B <- as.integer(settings$B)
-  store$cached(
-    "generated", key,
-    compute = function() {
-      states <- replicate_states(settings$seed_base, scenario$scenario_id, "generation", B)
-      generate$generate_scenario(scenario, B, states)
-    },
-    source = generate$name, source_version = generate$version,
-    schema_versions = generated_schema_versions()
-  )$value
-}
-
-# The result rows of one scenario and its units table (one row per method).
-run_scenario <- function(scenario, settings) {
+# The plan of one scenario, made in the main process: its keys, the lookup of each unit and, when
+# a unit has to be computed, the task for compute_task() (else task is NULL). The generated data
+# is looked up only when a unit has to be computed.
+plan_scenario <- function(scenario, settings, specs) {
   key <- generated_key(scenario, settings)
   scenario_key <- store$hash_key(key)
-  data <- NULL
-  get_data <- function() {
-    if (is.null(data)) data <<- scenario_data(scenario, settings, key)
-    data
-  }
-  specs <- methods$registry()
-  parts <- lapply(settings$methods, function(method) {
+  units <- lapply(settings$methods, function(method) {
     spec <- specs[[method]]
     overrides <- settings$method_settings[[method]]
     if (is.null(overrides)) overrides <- list()
-    start <- proc.time()[["elapsed"]]
-    stored <- store$cached(
-      "unit", unit_key(scenario_key, spec, overrides, settings),
-      compute = function() methods$run_method(spec, get_data(), overrides, settings$alpha),
-      source = method, source_version = spec$version,
-      schema_versions = unit_schema_versions()
+    key <- unit_key(scenario_key, spec, overrides, settings)
+    list(method = method, spec = spec, overrides = overrides, key = key, found = store$lookup("unit", key, method))
+  })
+  missing <- Filter(function(unit) !is.na(unit$found$reason), units)
+  task <- NULL
+  if (length(missing) > 0L) {
+    generated <- store$lookup("generated", key, generate$name)
+    task <- list(
+      scenario = scenario,
+      seed_base = settings$seed_base,
+      B = settings$B,
+      alpha = settings$alpha,
+      generated_path = if (is.na(generated$reason)) generated$path else NULL,
+      methods = lapply(missing, function(unit) list(name = unit$method, overrides = unit$overrides))
     )
-    elapsed <- proc.time()[["elapsed"]] - start
-    rows <- stored$value
-    unit <- data.frame(
-      scenario_id = as.integer(scenario$scenario_id),
-      method = method,
-      method_version = as.integer(spec$version),
+  }
+  list(scenario = scenario, key = key, scenario_key = scenario_key, units = units, task = task)
+}
+
+# Stores what compute_task() returned for a scenario (computed is NULL when nothing was computed)
+# and reads its reused units. -> list(rows, units): its result rows and its units table.
+store_scenario <- function(plan, computed) {
+  if (!is.null(computed$data)) {
+    store$cached(
+      "generated", plan$key,
+      compute = function() computed$data,
+      source = generate$name, source_version = generate$version,
+      schema_versions = generated_schema_versions(), time_seconds = computed$data_seconds
+    )
+  }
+  parts <- lapply(plan$units, function(unit) {
+    if (is.na(unit$found$reason)) {
+      start <- proc.time()[["elapsed"]]
+      rows <- readRDS(unit$found$path)
+      stored <- c(unit$found, list(status = "skipped_existing"))
+      elapsed <- proc.time()[["elapsed"]] - start
+    } else {
+      result <- computed$units[[unit$method]]
+      stored <- store$cached(
+        "unit", unit$key,
+        compute = function() result$rows,
+        source = unit$method, source_version = unit$spec$version,
+        schema_versions = unit_schema_versions(), time_seconds = result$seconds
+      )
+      rows <- stored$value
+      elapsed <- result$seconds
+    }
+    units <- data.frame(
+      scenario_id = as.integer(plan$scenario$scenario_id),
+      method = unit$method,
+      method_version = as.integer(unit$spec$version),
       status = if (stored$status == "computed") "success" else "skipped_existing",
       n_replicates = nrow(rows),
       n_failures = sum(rows$status == "failure"),
       time_seconds = elapsed,
-      scenario_key = scenario_key,
+      scenario_key = plan$scenario_key,
       unit_key = stored$key,
       unit_path = stored$relative_path
     )
-    list(rows = rows, unit = unit)
+    list(rows = rows, units = units)
   })
   list(
     rows = do.call(rbind, lapply(parts, `[[`, "rows")),
-    units = do.call(rbind, lapply(parts, `[[`, "unit"))
+    units = do.call(rbind, lapply(parts, `[[`, "units"))
   )
+}
+
+# Scenarios per batch: each batch is planned, computed and stored before the next starts, so an
+# interrupted run loses at most one batch. In parallel, several scenarios per worker balance the
+# load.
+batch_size <- function(parallel, n_cores) {
+  if (parallel) 4L * n_cores else 1L
 }
 
 run_experiment <- function(settings) {
@@ -176,12 +210,33 @@ run_experiment <- function(settings) {
   grid <- settings$grid
   scenarios$validate_grid(grid)
   versions <- run_versions(settings)
+  specs <- methods$registry()
+
+  cluster <- NULL
+  n_cores <- 1L
+  if (isTRUE(settings$parallel)) {
+    n_cores <- if (is.null(settings$n_cores)) default_n_cores() else as.integer(settings$n_cores)
+    n_cores <- min(n_cores, nrow(grid))
+    message(settings$name, ": starting ", n_cores, " worker(s)")
+    cluster <- start_cluster(n_cores)
+    on.exit(parallel::stopCluster(cluster), add = TRUE)
+  }
 
   n_scenarios <- nrow(grid)
+  rows <- seq_len(n_scenarios)
+  batches <- split(rows, ceiling(rows / batch_size(!is.null(cluster), n_cores)))
   parts <- vector("list", n_scenarios)
-  for (i in seq_len(n_scenarios)) {
-    message(settings$name, ": scenario ", i, "/", n_scenarios, " (scenario_id ", grid$scenario_id[i], ")")
-    parts[[i]] <- run_scenario(grid[i, ], settings)
+  for (batch in batches) {
+    for (i in batch) {
+      message(settings$name, ": scenario ", i, "/", n_scenarios, " (scenario_id ", grid$scenario_id[i], ")")
+    }
+    plans <- lapply(batch, function(i) plan_scenario(grid[i, ], settings, specs))
+    todo <- which(!vapply(plans, function(plan) is.null(plan$task), logical(1L)))
+    computed <- vector("list", length(plans))
+    computed[todo] <- map_tasks(lapply(plans[todo], `[[`, "task"), cluster)
+    for (j in seq_along(batch)) {
+      parts[[batch[[j]]]] <- store_scenario(plans[[j]], computed[[j]])
+    }
   }
   results <- do.call(rbind, lapply(parts, `[[`, "rows"))
   rownames(results) <- NULL
