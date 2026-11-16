@@ -99,7 +99,7 @@ test_that("after a bump, a difference on the allowed list passes and one outside
   expect_error(compare_changed(allow(other_method, "estimate")), difference)
 })
 
-test_that("a bumped shared version (generator, schemas) explains changed rows: no 'bump needed'", {
+test_that("a bumped shared version (the generator) explains changed rows: no 'bump needed'", {
   fixture <- temp_fixture()
   make_quietly(study_experiment, current = run, fixture = fixture)
   changed <- shift_estimates(run)
