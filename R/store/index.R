@@ -35,6 +35,22 @@ lookup_file <- function(path) {
   })
 }
 
+# Every index row, sorted by path.
+all_files <- function() {
+  with_index(function(con) DBI::dbGetQuery(con, "SELECT * FROM files ORDER BY path"))
+}
+
+# Deletes the index rows of the given paths, in one transaction.
+delete_files <- function(paths) {
+  check_writable()
+  with_index(function(con) {
+    DBI::dbWithTransaction(con, {
+      for (path in paths) DBI::dbExecute(con, "DELETE FROM files WHERE path = ?", params = list(path))
+    })
+  })
+  invisible(paths)
+}
+
 # Inserts or replaces the index row of a stored file. row: a named list, one value per column.
 record_file <- function(row) {
   check_writable()

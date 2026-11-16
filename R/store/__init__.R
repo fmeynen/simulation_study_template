@@ -2,7 +2,7 @@
 # Module: store ------------------------------------------------------------------------------
 # Purpose: stored files and their keys: generated data and result units behind cached() and the
 #   SQLite index, the run record of one experiment run (run folder) and its summary
-#   (TEMPLATE_DESIGN.md Section 9). Clean-up (prune, list_files) comes later.
+#   (TEMPLATE_DESIGN.md Section 9), and their clean-up (list_files, prune).
 #
 # Exports:
 #   results_root() -> path
@@ -44,6 +44,26 @@
 #     The summary CSV of a run (the aggregation table); smoke: TRUE for a smoke run's summary
 #     (the _smoke suffix), FALSE for a full run's. String columns stay character, NA stays NA; a column that is
 #     NA throughout is read as double (the CSV holds no types).
+#   list_files() -> data.frame(path, kind, source, source_version, size_bytes, created_at, n_runs,
+#                              runs)
+#     One row per index row (stored file), sorted by path (relative to the root of its kind).
+#     size_bytes: NA when the file is missing. runs: "<experiment>/<run key>" of every run that
+#     refers to the file, sorted and joined by ", " ("" when none); n_runs: their number.
+#   default_keep() -> character vector of run keys, sorted
+#     The kept runs of prune() by default: the latest run of each experiment (largest manifest
+#     created_at, compared as times; all runs tied at the latest are kept) and every run with a
+#     full-run (non-smoke) summary CSV, the summaries git keeps.
+#   prune(keep = default_keep(), dry_run = TRUE) -> list(files, total_bytes, dry_run)
+#     keep: run keys of the kept runs (character(), possibly empty). files: the list_files()
+#     rows of every stored file no kept run refers to; total_bytes: their summed size. Messages
+#     the count and size. Only with dry_run = FALSE it deletes each such file's index row, then
+#     the file. Run folders and summaries are never deleted: a pruned run still loads, and
+#     rerunning it recomputes its units.
+#
+# Runs and references (list_files, default_keep, prune): a run is a run folder with a manifest.
+#   It refers to the result units whose path is in its units table's unit_path and to the
+#   generated data whose index key is in its scenario_key. Files on disk without an index row
+#   are not listed (cached() never reuses them). Prune only while no experiment is running.
 #
 # Canonicalisation (hash_key, run_key, cached): recursive. Lists: NULL elements dropped,
 #   elements sorted by name (radix order, so not locale-dependent). Data frames: a named list of
@@ -100,7 +120,10 @@
 #   - run_key() stops on a value it cannot hash (a function or an environment).
 #   - hash_key(), run_key() and cached() stop on a value they cannot hash (a function or an
 #     environment).
-#   - cached() and save_run() stop when SIM_STORE_READ_ONLY is "true", naming it.
+#   - cached(), save_run() and prune(dry_run = FALSE) stop when SIM_STORE_READ_ONLY is "true",
+#     naming it.
+#   - prune() stops, deleting nothing, on a keep that is not a character vector of run keys, on a
+#     run key in keep without a run folder (naming it), and on a dry_run that is not TRUE or FALSE.
 #   - lookup() and cached() stop on an unknown kind and on a source that is not letters,
 #     digits, '_' and '-' only; cached() also on a source_version that is not a whole number.
 #     An error in compute() is passed on; nothing is written.
@@ -108,7 +131,7 @@
 # Never:
 #   - Writes outside results_root() and data_root(). Includes parallel or n_cores in a key.
 #   - Reuses a stored file the index does not vouch for.
-# Tests: tests/testthat/test-store.R
+# Tests: tests/testthat/test-store.R, tests/testthat/test-store-prune.R
 # ---------------------------------------------------------------------------------------------
 # nolint end
 
@@ -123,3 +146,6 @@ box::use(./cached[cached, lookup])
 
 #' @export
 box::use(./runs[save_run, load_run, load_summary])
+
+#' @export
+box::use(./prune[list_files, default_keep, prune])

@@ -129,7 +129,7 @@ Every folder under `R/` is a [box](https://klmr.me/box/) module. Only functions 
 | `methods` | `registry()`, `run_method(method, data, settings, alpha)` → result rows; `resolve_settings(method, settings)` | Each method's preparation, fit, extraction, convergence rules; one error boundary per replicate |
 | `pipeline` | `run_experiment(settings)` → handle to the stored results; `default_n_cores()` | Stage order, RNG streams, `map_tasks()`, progress messages, calling `store` |
 | `aggregate` | `aggregate_results(results, scenarios, alpha)` → one row per scenario × method | Performance metrics (bias, MSE, coverage, type I error, power, convergence shares, run time) and their eligibility rules |
-| `store` | `cached(kind, key, compute, source, source_version, schema_versions, time_seconds)`, `lookup(kind, key, source)`, `hash_key(key)`, `results_root()`, `data_root()`, `save_run(...)`, `load_run(experiment, run_key)`, `prune(keep, dry_run = TRUE)`, `list_files()` | Paths, key hashing, the SQLite index, md5 checks, atomic writes (Section 9) |
+| `store` | `cached(kind, key, compute, source, source_version, schema_versions, time_seconds)`, `lookup(kind, key, source)`, `hash_key(key)`, `results_root()`, `data_root()`, `save_run(...)`, `load_run(experiment, run_key)`, `load_summary(experiment, run_key, smoke)`, `prune(keep, dry_run = TRUE)`, `default_keep()`, `list_files()` | Paths, key hashing, the SQLite index, md5 checks, atomic writes (Section 9) |
 | `report` | `load_results(experiment, settings, level = "summary")`, `table_*()`, `plot_*()` | Finding the run for `settings`, reading summaries or run folders, formatting, ggplot themes |
 
 Callers use them as `box::use(R/pipeline, R/scenarios)` and then `pipeline$run_experiment(...)`.
