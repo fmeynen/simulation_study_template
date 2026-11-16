@@ -9,9 +9,9 @@ Open issues, known limitations and ideas, grouped by topic.
 
 ## Verify when building
 
-- `box.path` from `.Rprofile` with Quarto renders in `reports/` and with PSOCK workers. Verified
-  with renv active from tests and from experiment scripts run as `Rscript <file>` from the repo
-  root (`tests/testthat/test-box-path.R`).
+- `box.path` from `.Rprofile` with Quarto renders in `reports/`. Verified with renv active from
+  tests and from experiment scripts run as `Rscript <file>` from the repo root
+  (`tests/testthat/test-box-path.R`).
 - SQLite locking on network or synced drives (OneDrive).
 - Index growth and lookup speed with tens of thousands of result units.
 
@@ -20,6 +20,11 @@ Open issues, known limitations and ideas, grouped by topic.
 - `file.rename()` replaces an existing target, so the store's atomic writes need no delete first
   (verified on 2026-11-13 with R 4.6, Windows). The store tests overwrite a run's files and a
   changed unit file, so this stays checked; the write keeps a delete-and-retry fallback.
+
+- PSOCK workers start with `--no-init-file`, so they read neither `.Rprofile` nor renv; the
+  pipeline gives them the main process's `.libPaths()` and `box.path` and they load modules with
+  `box::use()` (verified on 2026-11-16 with R 4.6.1, Windows; `tests/testthat/test-parallel.R`
+  runs the toy smoke experiment on a cluster).
 
 ## Known limitations
 

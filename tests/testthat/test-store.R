@@ -421,3 +421,43 @@ test_that("cached() stops on an unknown kind and an unsafe source name", {
   expect_error(store$cached("cache", list(a = 1), function() 1, "welch_t", 1L), "kind")
   expect_error(store$cached("unit", list(a = 1), function() 1, "../x", 1L), "source")
 })
+
+test_that("lookup() gives the reuse check of cached() without computing or reading", {
+  root <- local_results_root()
+  key <- list(scenario_key = "abc", method = "welch_t", method_version = 1L)
+
+  before <- store$lookup("unit", key, "welch_t")
+  stored <- suppressMessages(cache_unit(function() "v", key))
+  after <- store$lookup("unit", key, "welch_t")
+  file.remove(stored$path)
+  removed <- store$lookup("unit", key, "welch_t")
+
+  expect_identical(before$reason, "no index entry")
+  expect_identical(after$reason, NA_character_)
+  expect_identical(removed$reason, "file missing")
+  expect_identical(after$key, stored$key)
+  expect_identical(after$path, stored$path)
+  expect_identical(after$relative_path, stored$relative_path)
+  expect_named(after, c("key", "path", "relative_path", "reason"))
+})
+
+test_that("cached() records time_seconds when given, instead of the time compute() took", {
+  root <- local_results_root()
+  suppressMessages(store$cached("unit", list(a = 1), function() "v", "welch_t", 1L, time_seconds = 12.5))
+
+  expect_identical(index_rows(root)$time_seconds, 12.5)
+})
+
+test_that("with SIM_STORE_READ_ONLY=true every write stops and nothing is written", {
+  root <- local_results_root()
+  withr::local_envvar(SIM_STORE_READ_ONLY = "true")
+  counter <- counting("v")
+
+  expect_error(cache_unit(counter$compute), "SIM_STORE_READ_ONLY")
+  expect_error(
+    store$save_run(key_settings(), key_versions(), data.frame(), data.frame(), data.frame()),
+    "SIM_STORE_READ_ONLY"
+  )
+  expect_identical(counter$calls(), 0L)
+  expect_length(list.files(root, recursive = TRUE), 0L)
+})

@@ -1,7 +1,21 @@
 # Atomic writes: write to a temporary file in the target folder, then rename it to the target,
 # so a crash never leaves a half-written file under the target name.
 
+# The write guard: parallel workers run with SIM_STORE_READ_ONLY=true, so only the main process
+# writes stored files, run folders, summaries and the index.
+check_writable <- function() {
+  if (identical(Sys.getenv("SIM_STORE_READ_ONLY"), "true")) {
+    stop(
+      "This R process may not write to the store (SIM_STORE_READ_ONLY is 'true'). Parallel ",
+      "workers return their results; the main process stores them.",
+      call. = FALSE
+    )
+  }
+  invisible(TRUE)
+}
+
 write_atomic <- function(path, write) {
+  check_writable()
   folder <- dirname(path)
   dir.create(folder, recursive = TRUE, showWarnings = FALSE)
   tmp <- tempfile(tmpdir = folder)

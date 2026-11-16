@@ -15,13 +15,20 @@
 #     xxhash64 (digest, serializeVersion = 3) of the canonicalised key (a list; see below).
 #   run_key(settings, versions) -> string of 16 hex characters
 #     hash_key(list(settings = settings without parallel and n_cores, versions = versions)).
-#   cached(kind, key, compute, source, source_version, schema_versions = list())
+#   lookup(kind, key, source) -> list(key, path, relative_path, reason)
+#     The reuse check of cached() alone: hashes the key and checks the index entry, the file and
+#     its md5, without computing or reading. reason: NA when the file at path can be reused
+#     (read it with readRDS(path)), else why cached() would compute (as below).
+#   cached(kind, key, compute, source, source_version, schema_versions = list(),
+#          time_seconds = NULL)
 #       -> list(value, key, path, relative_path, status, reason)
 #     kind: "generated" (one scenario's data) or "unit" (one scenario x method's result rows).
 #     key: a named list holding everything the value depends on; hashed with hash_key().
 #     compute: function() returning the value (any R object; data only). source: the generator
 #     or method name (it names the folder). source_version: its integer version.
-#     schema_versions: named list, recorded in the index. Returns the value, the key's hash,
+#     schema_versions: named list, recorded in the index. time_seconds: recorded in the index
+#     instead of the run time of compute() when given (for a value computed elsewhere, such as
+#     on a parallel worker). Returns the value, the key's hash,
 #     the absolute path, the path relative to the root of its kind (as the index records it),
 #     status "skipped_existing" (reused) or "computed", and reason: NA when
 #     reused, else why it computed ("no index entry", "file missing", "md5 mismatch").
@@ -76,6 +83,9 @@
 #     it. Folders are created as needed.
 #   - An index row is written only after its file; writes run in a transaction, and a second
 #     R session waits up to 10 s for the lock. Only the main R process calls cached().
+#   - Write guard: when the environment variable SIM_STORE_READ_ONLY is "true" (the pipeline
+#     sets it on parallel workers), cached(), save_run() and every write to a stored file or
+#     the index stop before writing anything.
 # Errors:
 #   - save_run() and load_run() stop on an experiment name that is not letters, digits, '_' and
 #     '-' only; load_run() stops on a run key that is not 16 hex characters.
@@ -83,9 +93,10 @@
 #     looked in, and saying to run experiments/<experiment>.R first.
 #   - hash_key(), run_key() and cached() stop on a value they cannot hash (a function or an
 #     environment).
-#   - cached() stops on an unknown kind, on a source that is not letters, digits, '_' and '-'
-#     only, and on a source_version that is not a whole number. An error in compute() is passed
-#     on; nothing is written.
+#   - cached() and save_run() stop when SIM_STORE_READ_ONLY is "true", naming it.
+#   - lookup() and cached() stop on an unknown kind and on a source that is not letters,
+#     digits, '_' and '-' only; cached() also on a source_version that is not a whole number.
+#     An error in compute() is passed on; nothing is written.
 #   - A write stops when renaming the temporary file fails; the temporary file is removed.
 # Never:
 #   - Writes outside results_root() and data_root(). Includes parallel or n_cores in a key.
@@ -101,7 +112,7 @@ box::use(./paths[results_root, data_root])
 box::use(./key[hash_key, run_key])
 
 #' @export
-box::use(./cached[cached])
+box::use(./cached[cached, lookup])
 
 #' @export
 box::use(./runs[save_run, load_run])
