@@ -119,8 +119,19 @@ test_that("run_experiment() stops on missing or unknown settings and unregistere
   expect_error(run_quietly(settings), "'no_such_method'")
 
   settings <- study_settings()
+  duplicate <- study_methods[[1L]]
+  settings$methods <- rep(duplicate, 2L)
+  expect_error(run_quietly(settings), paste0("Duplicate method.*'", duplicate, "'"))
+
+  settings <- study_settings()
   settings$method_settings <- list(no_such_method = list())
   expect_error(run_quietly(settings), "method_settings.*'no_such_method'")
+})
+
+test_that("run_experiment() stops on an empty scenario grid", {
+  settings <- study_settings(grid = study_grid()[FALSE, ])
+
+  expect_error(run_quietly(settings), "scenario grid must have at least one row")
 })
 
 test_that("run_experiment() stops on a smoke setting that is not TRUE or FALSE", {

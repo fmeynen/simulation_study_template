@@ -78,8 +78,8 @@
 # Errors:
 #   - Stops on missing or unknown settings, naming them; on B, seed_base, alpha or smoke of the
 #     wrong type; on parallel that is not TRUE or FALSE; on n_cores that is not a positive
-#     whole number; on methods that are not registered; on method_settings for methods not
-#     requested.
+#     whole number; on duplicate methods or methods that are not registered; on method_settings
+#     for methods not requested.
 #   - Stops when the grid fails scenarios$validate_grid().
 #   - With parallel = TRUE, stops when the option box.path is not set (workers need it).
 # Never:

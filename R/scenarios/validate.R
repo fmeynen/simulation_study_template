@@ -59,6 +59,9 @@ validate_grid <- function(grid) {
   if (!is.data.frame(grid)) {
     stop("The scenario grid must be a data frame; build it with build_grid().", call. = FALSE)
   }
+  if (nrow(grid) == 0L) {
+    stop("The scenario grid must have at least one row.", call. = FALSE)
+  }
   check_columns(grid)
   check_scenario_id(grid$scenario_id)
   for (name in names(grid_columns)) {
