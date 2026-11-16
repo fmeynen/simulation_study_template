@@ -66,3 +66,26 @@ load_run <- function(experiment, run_key) {
   }
   list(manifest = readRDS(files[[1L]]), combined = readRDS(files[[2L]]), aggregation = readRDS(files[[3L]]))
 }
+
+load_summary <- function(experiment, run_key, smoke) {
+  check_experiment(experiment)
+  check_run_key(run_key)
+  if (!(isTRUE(smoke) || isFALSE(smoke))) {
+    stop("'smoke' must be TRUE or FALSE; got ", paste(deparse(smoke), collapse = " "), ".", call. = FALSE)
+  }
+  file <- summary_path(experiment, run_key, smoke, "csv")
+  if (!file.exists(file)) {
+    stop(
+      "No ", if (smoke) "smoke " else "", "summary of run '", run_key, "' of experiment '", experiment,
+      "': looked for '", file, "'. Run experiments/", experiment, ".R first",
+      if (smoke) " (with settings(smoke = TRUE))" else "", ".",
+      call. = FALSE
+    )
+  }
+  summary <- utils::read.csv(file, stringsAsFactors = FALSE, na.strings = "NA", fileEncoding = "UTF-8")
+  # The CSV holds no types: a column that is NA throughout (power when every effect is 0) would
+  # come back logical. Every such column of an aggregation table is a metric, so make it double.
+  all_na <- vapply(summary, function(column) is.logical(column) && all(is.na(column)), logical(1L))
+  summary[all_na] <- lapply(summary[all_na], as.double)
+  summary
+}

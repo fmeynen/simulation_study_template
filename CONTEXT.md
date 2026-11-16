@@ -45,6 +45,11 @@ _Avoid_: method object, method definition.
 **Replicate**: one simulated data set of a scenario, numbered `b = 1..B`.
 _Avoid_: repetition, iteration, simulation run.
 
+**Report**: a Quarto document under `reports/` that loads stored results through
+`report$load_results()` (the summary, or the replicate rows of a local run folder) and shows them
+with the `report` module's `table_*()` and `plot_*()` helpers; it never computes results.
+_Avoid_: analysis script, notebook.
+
 **Result row**: the output of a method on one replicate, with the fixed result columns
 (`methods$result_columns`).
 _Avoid_: result record, fit result.

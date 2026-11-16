@@ -20,6 +20,10 @@
 #     aggregation: the aggregation table. Writes the run folder and the summary (see Layout).
 #   load_run(experiment, run_key) -> list(manifest, combined, aggregation)
 #     The three files of a run folder as save_run() wrote them.
+#   load_summary(experiment, run_key, smoke) -> data.frame
+#     The summary CSV of a run (the aggregation table); smoke: TRUE for a smoke run's summary
+#     (the _smoke suffix), FALSE for a full run's. String columns stay character, NA stays NA; a column that is
+#     NA throughout is read as double (the CSV holds no types).
 #
 # Canonicalisation (run_key): recursive. Lists: NULL elements dropped, elements sorted by name
 #   (radix order, so not locale-dependent). Data frames: a named list of columns, row names
@@ -45,10 +49,12 @@
 #   - Every write is atomic: a temporary file in the target folder, then file.rename(). Saving
 #     the same run again overwrites its files. Folders are created as needed.
 # Errors:
-#   - save_run() and load_run() stop on an experiment name that is not letters, digits, '_' and
-#     '-' only; load_run() stops on a run key that is not 16 hex characters.
+#   - save_run(), load_run() and load_summary() stop on an experiment name that is not letters,
+#     digits, '_' and '-' only; load_run() and load_summary() stop on a run key that is not 16
+#     hex characters; load_summary() stops on a smoke that is not TRUE or FALSE.
 #   - load_run() stops for an unknown run, naming the experiment, the run key and the folder
-#     looked in, and saying to run experiments/<experiment>.R first.
+#     looked in, and saying to run experiments/<experiment>.R first. load_summary() does the
+#     same for a missing summary, naming the file looked for.
 #   - run_key() stops on a value it cannot hash (a function or an environment).
 #   - A write stops when renaming the temporary file fails; the temporary file is removed.
 # Never:
@@ -64,4 +70,4 @@ box::use(./paths[results_root])
 box::use(./key[run_key])
 
 #' @export
-box::use(./runs[save_run, load_run])
+box::use(./runs[save_run, load_run, load_summary])

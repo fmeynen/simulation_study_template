@@ -179,3 +179,12 @@ test_that("smoke and full settings give different run keys, and only smoke summa
   expect_identical(basename(full$summary_csv), paste0(full$run_key, ".csv"))
   expect_identical(store$load_run(smoke$experiment, smoke$run_key)$manifest$smoke, TRUE)
 })
+
+test_that("run_versions() gives the versions the pipeline put in the manifest and the run key", {
+  settings <- toy_settings()
+  run <- run_quietly(settings)
+
+  versions <- pipeline$run_versions(settings)
+  expect_identical(versions, store$load_run(run$experiment, run$run_key)$manifest$versions)
+  expect_identical(store$run_key(settings, versions), run$run_key)
+})

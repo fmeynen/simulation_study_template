@@ -13,6 +13,10 @@
 #     The first five elements are the handle of store$save_run(). results: the result rows of
 #     every scenario x method x replicate (methods$result_columns). aggregation:
 #     aggregate$aggregate_results() of them.
+#   run_versions(settings) -> list
+#     The versions in the run key of a run with these settings (see Saving), from the current
+#     code. store$run_key(settings, run_versions(settings)) is the key run_experiment() saves
+#     the run under; reports use it to find the run. Does not check the settings.
 #   rng_scheme_version  integer; raise by one when a change to the RNG scheme alters the draws
 #
 # Saving: store$save_run() writes the run folder and the summary under store$results_root().
@@ -46,7 +50,7 @@
 # nolint end
 
 #' @export
-box::use(./run[run_experiment])
+box::use(./run[run_experiment, run_versions])
 
 #' @export
 box::use(./rng[rng_scheme_version])
