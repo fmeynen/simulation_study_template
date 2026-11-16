@@ -56,6 +56,7 @@ knitr::kable(report$table_metric(summary, "type_i_error"), digits = 3)
 ```
 
 ```{r type-i-error-plot, fig.height = 3.5, eval = has_values("type_i_error")}
+#| fig-alt: "Line-and-point plot of type-I error versus sample size per arm (n), faceted by distribution (normal and lognormal). Methods are distinguished by colour, point shape, and line type. A dashed horizontal reference line marks the nominal alpha level of 0.05."
 report$plot_metric(summary, "type_i_error") +
   ggplot2::geom_hline(yintercept = settings$alpha, linetype = "dashed")
 ```
@@ -69,6 +70,7 @@ knitr::kable(report$table_metric(summary, "power"), digits = 3)
 ```
 
 ```{r power-plot, fig.height = 3.5, eval = has_values("power")}
+#| fig-alt: "Line-and-point plot of power versus sample size per arm (n), faceted by distribution (normal and lognormal) at a true effect of 0.5. Methods are distinguished by colour, point shape, and line type. No reference line is shown."
 report$plot_metric(summary, "power")
 ```
 
@@ -77,6 +79,7 @@ report$plot_metric(summary, "power")
 Only methods that estimate the shift have these (the Wilcoxon test gives none).
 
 ```{r bias-plot, fig.height = 5, eval = has_values("bias")}
+#| fig-alt: "Line-and-point plot of bias versus sample size per arm (n), faceted by true effect (0 and 0.5) and distribution (normal and lognormal). Methods are distinguished by colour, point shape, and line type. A dashed horizontal reference line marks zero bias."
 report$plot_metric(summary, "bias") + ggplot2::geom_hline(yintercept = 0, linetype = "dashed")
 ```
 

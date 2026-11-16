@@ -115,23 +115,28 @@ test_that("table_metric() and plot_metric() stop on a column that is not a metri
 
 # plot_metric() and theme_report() -----------------------------------------------------------
 
-test_that("plot_metric() plots the metric against n, one colour per method, without NA rows", {
-  plot <- report$plot_metric(hand_summary(), "bias")
+test_that("plot_metric() maps methods to colour, shape and line type without NA rows", {
+  plot <- report$plot_metric(hand_summary(), "power")
 
   expect_true(ggplot2::is_ggplot(plot))
   built <- ggplot2::ggplot_build(plot)
   points <- built$data[[2L]]
   expect_identical(nrow(points), 4L)
-  expect_identical(sort(points$y), c(0.1, 0.2, 0.3, 0.4))
-  expect_identical(plot$labels$y, "bias")
+  expect_identical(sort(points$y), c(0.25, 0.3, 0.55, 0.6))
+  expect_identical(length(unique(points$colour)), 2L)
+  expect_identical(length(unique(points$shape)), 2L)
+  expect_identical(length(unique(built$data[[1L]]$linetype)), 2L)
+  expect_identical(plot$labels$y, "power")
 })
 
 test_that("plot_metric() orders the methods in the legend as they first appear", {
   summary <- hand_summary()
   summary <- summary[c(2L, 1L, 4L, 3L, 6L, 5L, 8L, 7L), ]
 
-  scale <- ggplot2::ggplot_build(report$plot_metric(summary, "type_i_error"))$plot$scales$get_scales("colour")
-  expect_identical(scale$get_limits(), c("method_b", "method_a"))
+  scales <- ggplot2::ggplot_build(report$plot_metric(summary, "type_i_error"))$plot$scales
+  expect_identical(scales$get_scales("colour")$get_limits(), c("method_b", "method_a"))
+  expect_identical(scales$get_scales("shape")$get_limits(), c("method_b", "method_a"))
+  expect_identical(scales$get_scales("linetype")$get_limits(), c("method_b", "method_a"))
 })
 
 test_that("plot_metric() facets by the other scenario columns that vary among the rows with a value", {
