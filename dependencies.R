@@ -9,6 +9,7 @@ if (FALSE) {
   library(styler)
   library(here)
   library(quarto)
+  library(knitr) # reports: knitr::kable()
 }
 
 # Base packages of the modules that are not built yet (TEMPLATE_DESIGN.md Section 11). Remove a

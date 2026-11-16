@@ -1,6 +1,6 @@
 # Report plots and their shared theme.
 
-box::use(./columns[check_metric, quote_all, show_name])
+box::use(./columns[check_choice, check_metric])
 
 theme_report <- function() {
   ggplot2::theme_minimal(base_size = 11) +
@@ -11,18 +11,14 @@ theme_report <- function() {
     )
 }
 
-plot_metric <- function(summary, metric, x = "n") {
-  columns <- check_metric(summary, metric)
-  parameters <- setdiff(columns$scenario, "scenario_id")
-  if (!(is.character(x) && length(x) == 1L && x %in% parameters)) {
-    stop(
-      show_name(x), " is not a scenario column of the summary. Scenario columns: ", quote_all(parameters), ".",
-      call. = FALSE
-    )
-  }
-  data <- summary[!is.na(summary[[metric]]), , drop = FALSE]
-  data$method <- factor(data$method, levels = unique(summary$method)) # legend in order of first appearance
-  if (nrow(data) == 0L) stop("The metric '", metric, "' has no value in the summary.", call. = FALSE)
+plot_metric <- function(aggregation, metric, x = NULL) {
+  columns <- check_metric(aggregation, metric)
+  parameters <- columns$parameters
+  if (is.null(x)) x <- parameters[1L]
+  check_choice(x, parameters, "a scenario parameter of the aggregation table", "Scenario parameters")
+  data <- aggregation[!is.na(aggregation[[metric]]), , drop = FALSE]
+  if (nrow(data) == 0L) stop("The metric '", metric, "' has no value in the aggregation table.", call. = FALSE)
+  data$method <- factor(data$method, levels = unique(aggregation$method)) # legend in order of first appearance
   others <- setdiff(parameters, x)
   facets <- others[vapply(data[others], function(column) length(unique(column)) > 1L, logical(1L))]
 

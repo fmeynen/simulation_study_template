@@ -3,9 +3,10 @@
 box::use(
   R/pipeline,
   R/store,
+  ./columns[check_choice],
 )
 
-levels <- c("summary", "replicate")
+result_levels <- c("summary", "replicate")
 
 load_results <- function(experiment, settings, level = "summary") {
   if (!identical(settings$name, experiment)) {
@@ -15,13 +16,7 @@ load_results <- function(experiment, settings, level = "summary") {
       call. = FALSE
     )
   }
-  if (!(is.character(level) && length(level) == 1L && level %in% levels)) {
-    stop(
-      "'level' must be one of ", paste0("'", levels, "'", collapse = ", "), "; got ",
-      paste(deparse(level), collapse = " "), ".",
-      call. = FALSE
-    )
-  }
+  check_choice(level, result_levels, "a level of load_results()", "Levels")
   key <- store$run_key(settings, pipeline$run_versions(settings))
   if (level == "summary") {
     return(store$load_summary(experiment, key, smoke = isTRUE(settings$smoke)))

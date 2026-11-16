@@ -29,8 +29,12 @@ draft Quarto report for `toy_two_arm` uses them.
 - **Helpers** (input: the summary-level table):
   - `table_metric(summary, metric)`: one row per scenario where some method has a value
     (scenario columns), one column per method holding `metric`. Reshaping only.
-  - `plot_metric(summary, metric, x = "n")`: ggplot, `metric` against `x`, one line and colour
-    per method, faceted by the other scenario columns that vary among the rows with a value.
+  - `plot_metric(aggregation, metric, x = NULL)`: ggplot, `metric` against the scenario
+    parameter `x` (default: the first), one line and colour per method, faceted by the other
+    scenario parameters that vary among the rows with a value.
+  - After review: the helpers' argument is `aggregation` (it holds the aggregation table;
+    "summary table" is on that term's _Avoid_ line); `run_versions()` stops on an unregistered
+    method, so a typo gives that error, not "run the experiment first".
   - `theme_report()`: the shared ggplot theme; `plot_metric()` uses it.
   - Scenario columns: the columns before `method` in the aggregation table, minus `scenario_id`.
 - **Draft report** `reports/drafts/toy_two_arm.qmd`: sources `experiments/toy_two_arm.R` for

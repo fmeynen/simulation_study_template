@@ -83,8 +83,8 @@ load_summary <- function(experiment, run_key, smoke) {
     )
   }
   summary <- utils::read.csv(file, stringsAsFactors = FALSE, na.strings = "NA", fileEncoding = "UTF-8")
-  # The CSV holds no types: a column that is NA throughout (power when every effect is 0) would
-  # come back logical. Every such column of an aggregation table is a metric, so make it double.
+  # The CSV holds no types: a column that is NA throughout would come back logical. Summaries
+  # hold numbers there (power when every effect is 0), so read it as double, as documented.
   all_na <- vapply(summary, function(column) is.logical(column) && all(is.na(column)), logical(1L))
   summary[all_na] <- lapply(summary[all_na], as.double)
   summary
