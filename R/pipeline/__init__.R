@@ -15,7 +15,7 @@
 #     aggregate$aggregate_results() of them.
 #   rng_scheme_version  integer; raise by one when a change to the RNG scheme alters the draws
 #
-# Stored stages (store$cached()): per scenario, its generated data (kind "generated", source
+# Stored files (store$cached()): per scenario, its generated data (kind "generated", source
 #   generate$name); per scenario x method, its result rows (kind "unit", source the method).
 #   Keys (never parallel, n_cores or the experiment name, so experiments share stored files):
 #     generated: list(scenario = the grid row as a list, seed_base, B, generator,

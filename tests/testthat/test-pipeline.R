@@ -366,5 +366,6 @@ test_that("bumping one method's version recomputes only that method's units", {
   expect_identical(units$status[!wilcoxon], rep("skipped_existing", 4L))
   expect_identical(units$unit_key[!wilcoxon], first$units$unit_key[first$units$method == "welch_t"])
   expect_length(computing(output, "unit units/wilcoxon/"), 4L)
+  expect_length(computing(output, "generated"), 0L)
   expect_length(computing(output), 4L)
 })

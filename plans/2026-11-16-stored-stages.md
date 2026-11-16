@@ -21,7 +21,7 @@ unchanged; an interrupted run resumes (TEMPLATE_DESIGN.md Section 9).
   `<results root>/units/<method>/<key>.rds`; the index is `<results root>/index.sqlite`. The
   index stores paths relative to the kind's root (`generated/toy/<key>.rds`,
   `units/welch_t/<key>.rds`), so moving the repo keeps it valid.
-- **Index**: table `files`, primary key `(kind, key)`: `path`, `md5`, `source`,
+- **Index**: table `files`, primary key `path` (it holds the kind folder, source and key): `kind`, `key`, `md5`, `source`,
   `source_version`, `schema_versions` (JSON), `created_at`, `git_commit`, `time_seconds`
   (the run time of `compute()`). Writes are `INSERT OR REPLACE` inside a transaction;
   `busy_timeout` 10 s so two sessions wait instead of failing.

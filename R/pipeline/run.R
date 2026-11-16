@@ -72,31 +72,44 @@ run_versions <- function(settings) {
   )
 }
 
-# The key of a scenario's generated data: everything its draws depend on.
-generated_key <- function(scenario, settings) {
+# The schema versions of each stored stage: part of its keys and recorded in the index.
+generated_schema_versions <- function() {
+  list(data_schema = generate$data_schema_version, rng_scheme = rng_scheme_version)
+}
+
+unit_schema_versions <- function() {
   list(
-    scenario = as.list(scenario),
-    seed_base = settings$seed_base,
-    B = settings$B,
-    generator = generate$name,
-    generator_version = generate$version,
-    data_schema = generate$data_schema_version,
+    results_schema = methods$results_schema_version,
+    convergence_status = methods$convergence_status_version,
     rng_scheme = rng_scheme_version
   )
 }
 
+# The key of a scenario's generated data: everything its draws depend on.
+generated_key <- function(scenario, settings) {
+  c(
+    list(
+      scenario = as.list(scenario),
+      seed_base = settings$seed_base,
+      B = settings$B,
+      generator = generate$name,
+      generator_version = generate$version
+    ),
+    generated_schema_versions()
+  )
+}
+
 # The key of a result unit (scenario x method): everything its rows depend on.
-unit_key <- function(scenario_key, method, overrides, settings) {
-  spec <- methods$registry()[[method]]
-  list(
-    scenario_key = scenario_key,
-    method = method,
-    settings = methods$resolve_settings(method, overrides),
-    method_version = spec$version,
-    alpha = settings$alpha,
-    results_schema = methods$results_schema_version,
-    convergence_status = methods$convergence_status_version,
-    rng_scheme = rng_scheme_version
+unit_key <- function(scenario_key, spec, overrides, settings) {
+  c(
+    list(
+      scenario_key = scenario_key,
+      method = spec$name,
+      settings = methods$resolve_settings(spec, overrides),
+      method_version = spec$version,
+      alpha = settings$alpha
+    ),
+    unit_schema_versions()
   )
 }
 
@@ -111,7 +124,7 @@ scenario_data <- function(scenario, settings, key) {
       generate$generate_scenario(scenario, B, states)
     },
     source = generate$name, source_version = generate$version,
-    schema_versions = list(data_schema = generate$data_schema_version, rng_scheme = rng_scheme_version)
+    schema_versions = generated_schema_versions()
   )$value
 }
 
@@ -126,25 +139,22 @@ run_scenario <- function(scenario, settings) {
   }
   specs <- methods$registry()
   parts <- lapply(settings$methods, function(method) {
+    spec <- specs[[method]]
     overrides <- settings$method_settings[[method]]
     if (is.null(overrides)) overrides <- list()
     start <- proc.time()[["elapsed"]]
     stored <- store$cached(
-      "unit", unit_key(scenario_key, method, overrides, settings),
-      compute = function() methods$run_method(method, get_data(), overrides, settings$alpha),
-      source = method, source_version = specs[[method]]$version,
-      schema_versions = list(
-        results_schema = methods$results_schema_version,
-        convergence_status = methods$convergence_status_version,
-        rng_scheme = rng_scheme_version
-      )
+      "unit", unit_key(scenario_key, spec, overrides, settings),
+      compute = function() methods$run_method(spec, get_data(), overrides, settings$alpha),
+      source = method, source_version = spec$version,
+      schema_versions = unit_schema_versions()
     )
     elapsed <- proc.time()[["elapsed"]] - start
     rows <- stored$value
     unit <- data.frame(
       scenario_id = as.integer(scenario$scenario_id),
       method = method,
-      method_version = as.integer(specs[[method]]$version),
+      method_version = as.integer(spec$version),
       status = if (stored$status == "computed") "success" else "skipped_existing",
       n_replicates = nrow(rows),
       n_failures = sum(rows$status == "failure"),

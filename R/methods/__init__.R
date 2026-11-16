@@ -12,7 +12,7 @@
 #   resolve_settings(method, settings) -> named list
 #     The method's defaults merged with the overrides (without alpha), as fit() gets them; the
 #     same checks as run_method(). The pipeline puts it in the key of a result unit.
-#   result_columns         named character vector: the fixed result columns -> their type
+#   result_columns          named character vector: the fixed result columns -> their type
 #   results_schema_version  integer; raise by one when result_columns or their meaning change
 #   convergence_statuses    character vector: the values of convergence_status, in precedence
 #                           order (see Convergence status)
