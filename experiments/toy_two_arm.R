@@ -1,9 +1,12 @@
 # Experiment: toy_two_arm
-# Question: how do Welch's t-test, the Wilcoxon rank-sum test and a Huber M-estimate of the shift
-#   (iterative_fit) do on normal and skewed (lognormal) data?
-# Run time (measured 2026-11-16, Windows 11 laptop, 4 physical cores, R 4.6.1, empty store,
-#   without R start-up): smoke 1 s (serial); full 1.5 min in parallel with default_n_cores() = 3
-#   workers, 2.6 min in serial. A rerun that reuses every stored file takes a few seconds.
+# Question: how do Welch's t-test, the Wilcoxon rank-sum test, a Huber M-estimate of the shift
+#   (iterative_fit) and a permutation test of the mean difference do on normal and skewed
+#   (lognormal) data?
+# Run time (measured 2026-11-16, Windows 11 laptop, 4 physical cores, R 4.6.1, empty store):
+#   smoke 1 s (serial); full 2.3 min in parallel with default_n_cores() = 3 workers (with R
+#   start-up). Serial not measured since permutation was added: about 4 min (2.6 min before, plus
+#   about 3 ms per permutation replicate). A rerun that reuses every stored file takes a few
+#   seconds.
 
 box::use(R/scenarios, R/pipeline)
 
@@ -18,7 +21,7 @@ settings <- function(smoke = FALSE) {
     grid = grid,
     B = if (smoke) 3L else 2000L,
     seed_base = 261113L,
-    methods = c("welch_t", "wilcoxon", "iterative_fit"),
+    methods = c("welch_t", "wilcoxon", "iterative_fit", "permutation"),
     method_settings = list(iterative_fit = list(max_iterations = 50L)),
     alpha = 0.05,
     smoke = smoke,

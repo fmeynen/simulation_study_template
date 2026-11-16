@@ -1,13 +1,13 @@
 # The study under test (study_grid(), study_methods, ...) is in helper-study.R.
 box::use(R/pipeline, R/scenarios, R/methods, R/store, R/generate)
 
-study_settings <- function(grid = study_grid(), B = 3L, seed_base = 123L) {
+study_settings <- function(grid = study_grid(), B = 3L, seed_base = 123L, methods = study_methods[[1L]]) {
   list(
     name = "pipeline_test",
     grid = grid,
     B = B,
     seed_base = seed_base,
-    methods = study_methods[[1L]],
+    methods = methods,
     method_settings = list(),
     alpha = 0.05
   )
@@ -50,6 +50,37 @@ test_that("the draws of a scenario do not depend on the order in which scenarios
   expect_identical(backward, forward[, draw_columns])
 })
 
+test_that("a method that draws gets substream b of its scenario's analysis stream", {
+  skip_if(is.null(study_drawing_method), "no method of the study draws random numbers")
+  settings <- study_settings(methods = study_drawing_method)
+  rows <- run_quietly(settings)$results
+
+  expected <- do.call(rbind, lapply(seq_len(nrow(settings$grid)), function(i) {
+    scenario <- settings$grid[i, ]
+    states <- function(stage) scheme_states(settings$seed_base, scenario$scenario_id, stage, settings$B)
+    data <- generate$generate_scenario(scenario, settings$B, states("generation"))
+    methods$run_method(study_drawing_method, data, list(), settings$alpha, rng_states = states("analysis"))
+  }))
+  rownames(expected) <- NULL
+  expect_identical(rows[, draw_columns], expected[, draw_columns])
+})
+
+test_that("the draws of a method that draws do not depend on B or on the order of scenarios", {
+  skip_if(is.null(study_drawing_method), "no method of the study draws random numbers")
+  grid <- study_grid()
+  small <- run_quietly(study_settings(B = 3L, methods = study_drawing_method))$results
+  large <- run_quietly(study_settings(B = 5L, methods = study_drawing_method))$results
+  reversed <- grid[rev(seq_len(nrow(grid))), ]
+  backward <- run_quietly(study_settings(grid = reversed, methods = study_drawing_method))$results
+
+  large <- large[large$replicate <= 3L, draw_columns]
+  rownames(large) <- NULL
+  expect_identical(large, small[, draw_columns])
+  backward <- backward[order(backward$scenario_id, backward$replicate), draw_columns]
+  rownames(backward) <- NULL
+  expect_identical(backward, small[, draw_columns])
+})
+
 test_that("streams follow scenario_id: scenarios with the same values get different draws", {
   one <- study_grid()[1L, ]
   results <- run_quietly(study_settings(grid = scenarios$bind_grids(one, one)))$results
@@ -64,11 +95,11 @@ test_that("the draws change with seed_base", {
   expect_false(any(first$estimate == second$estimate))
 })
 
-test_that("run_experiment() leaves the caller's RNG state unchanged", {
+test_that("run_experiment() leaves the caller's RNG state unchanged, also with a method that draws", {
   withr::local_seed(5L)
   before <- .Random.seed
 
-  run_quietly(study_settings())
+  run_quietly(study_settings(methods = c(study_methods[[1L]], study_drawing_method)))
 
   expect_identical(.Random.seed, before)
 })

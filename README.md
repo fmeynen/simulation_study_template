@@ -12,8 +12,9 @@ that runs end to end; you replace the toy parts with your own model and methods
 
 <!-- Toy section: replace it with your own study (NEW_PROJECT.md). -->
 
-**Question.** How do Welch's t-test (`welch_t`), the Wilcoxon rank-sum test (`wilcoxon`) and a
-Huber M-estimate of the shift (`iterative_fit`) do on normal and on skewed data?
+**Question.** How do Welch's t-test (`welch_t`), the Wilcoxon rank-sum test (`wilcoxon`), a
+Huber M-estimate of the shift (`iterative_fit`) and a permutation test of the mean difference
+(`permutation`) do on normal and on skewed data?
 
 **Model.** Two arms of size `n`. The control arm is drawn from N(0, 1) (`normal`) or exp(N(0, 1))
 (`lognormal`); the treatment arm is drawn from the same distribution and shifted by `effect`, so
@@ -21,14 +22,15 @@ Huber M-estimate of the shift (`iterative_fit`) do on normal and on skewed data?
 
 **Methods.** `welch_t` gives an estimate, SE, CI and test decision; `wilcoxon` gives a test
 decision only; `iterative_fit` is iterative, with `max_iterations` and a stopping rule, so it can
-fail to converge. The aggregation table holds bias, MSE, coverage, type I error, power, the
+fail to converge; `permutation` draws random numbers (from each replicate's analysis RNG
+substream) and gives an estimate and a test decision. The aggregation table holds bias, MSE, coverage, type I error, power, the
 convergence shares and the mean run time per scenario x method.
 
 ## Experiments
 
 | Experiment | Question | Smoke run | Full run |
 |---|---|---|---|
-| `toy_two_arm` (main) | How do Welch, Wilcoxon and a Huber M-estimate compare on normal and skewed data? | 2 scenarios, B = 3: 1 s (serial) | 13 scenarios, B = 2000: 1.5 min (parallel, 3 workers); 2.6 min serial |
+| `toy_two_arm` (main) | How do Welch, Wilcoxon, a Huber M-estimate and a permutation test compare on normal and skewed data? | 2 scenarios, B = 3: 1 s (serial) | 13 scenarios, B = 2000: 2.3 min (parallel, 3 workers); about 4 min serial (estimate) |
 
 Run times measured on 2026-11-16 on a Windows 11 laptop (4 physical cores, R 4.6.1) with an
 empty store, without R start-up (3 s). A rerun that reuses every stored file takes a few seconds.

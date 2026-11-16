@@ -69,6 +69,7 @@
 box::use(
   ./run[run_spec, resolve_spec_settings = resolve_settings],
   ./iterative_fit,
+  ./permutation,
   ./welch_t,
   ./wilcoxon,
 )
@@ -81,7 +82,8 @@ registry <- function() {
   list(
     welch_t = welch_t$spec,
     wilcoxon = wilcoxon$spec,
-    iterative_fit = iterative_fit$spec
+    iterative_fit = iterative_fit$spec,
+    permutation = permutation$spec
   )
 }
 

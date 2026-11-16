@@ -1,6 +1,6 @@
 {
   "experiment": "toy_two_arm",
-  "run_key": "a8cc5fa624174449",
+  "run_key": "2cad4f639d55e2a3",
   "smoke": false,
   "settings": {
     "name": "toy_two_arm",
@@ -86,20 +86,23 @@
     ],
     "B": 2000,
     "seed_base": 261113,
-    "methods": ["welch_t", "wilcoxon", "iterative_fit"],
+    "methods": ["welch_t", "wilcoxon", "iterative_fit", "permutation"],
     "method_settings": {
       "iterative_fit": {
         "max_iterations": 50
       }
     },
     "alpha": 0.05,
-    "smoke": false
+    "smoke": false,
+    "parallel": true,
+    "n_cores": 3
   },
   "versions": {
     "methods": {
       "welch_t": 1,
       "wilcoxon": 1,
-      "iterative_fit": 1
+      "iterative_fit": 1,
+      "permutation": 1
     },
     "generator": 1,
     "data_schema": 1,
@@ -108,6 +111,6 @@
     "aggregation": 1,
     "rng_scheme": 1
   },
-  "created_at": "2026-11-13T17:11:25+01:00",
-  "git_commit": "55a848ad4e13ece86a42b698f8995002b83cc971"
+  "created_at": "2026-11-16T15:47:20+01:00",
+  "git_commit": "20567793092ba491531027273e382efcd3f5f2d5"
 }

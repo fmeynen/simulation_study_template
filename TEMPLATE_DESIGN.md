@@ -72,7 +72,8 @@ simulation_study_template/
 │   │   ├── __init__.R        The method contract, registry and run_method()
 │   │   ├── welch_t/
 │   │   ├── wilcoxon/
-│   │   └── iterative_fit/
+│   │   ├── iterative_fit/
+│   │   └── permutation/
 │   ├── pipeline/
 │   ├── aggregate/
 │   ├── store/
@@ -266,7 +267,7 @@ settings <- function(smoke = FALSE) {
     grid      = grid,
     B         = if (smoke) 3L else 2000L,
     seed_base = 261113L,
-    methods   = c("welch_t", "wilcoxon", "iterative_fit"),
+    methods   = c("welch_t", "wilcoxon", "iterative_fit", "permutation"),
     method_settings = list(iterative_fit = list(max_iterations = 50L)),
     alpha     = 0.05,
     parallel  = !smoke,
@@ -538,6 +539,7 @@ location shift `effect` (0 for the null).
 | `welch_t` | Estimate, SE, df, t-test decision: exercises every estimate column |
 | `wilcoxon` | Test decision only (estimate columns `NA`): exercises a method without estimates, like LSPIM |
 | `iterative_fit` | A small iterative estimator (e.g. a Huber M-estimate of the shift) with `max_iterations`: exercises `not_converged`, warnings and, with a forced failure in tests, the failure row |
+| `permutation` | A permutation test of the mean difference with `n_permutations`: a method that draws random numbers, so it exercises the analysis RNG stream (serial = parallel, independent of B and scenario order) |
 
 Aggregation shows bias, MSE, coverage, type I error, power, convergence shares and run time. The
 smoke run takes seconds; the golden test uses two scenarios and B = 2.

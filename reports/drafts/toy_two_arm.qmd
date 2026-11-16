@@ -40,8 +40,9 @@ if (isTRUE(settings$smoke)) {
 
 ## Question and design
 
-How do Welch's t-test (`welch_t`), the Wilcoxon rank-sum test (`wilcoxon`) and a Huber M-estimate
-of the shift (`iterative_fit`) do on normal and on skewed (lognormal) data?
+How do Welch's t-test (`welch_t`), the Wilcoxon rank-sum test (`wilcoxon`), a Huber M-estimate
+of the shift (`iterative_fit`) and a permutation test of the mean difference (`permutation`) do
+on normal and on skewed (lognormal) data?
 
 The study has `r nrow(settings$grid)` scenarios (sample size per arm `n`, true effect `effect`,
 `distribution`) with B = `r settings$B` replicates each, and alpha = `r settings$alpha`.

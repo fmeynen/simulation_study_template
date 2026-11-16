@@ -18,7 +18,12 @@ study_grid <- function() {
 # At least two registered methods. The first returns an estimate that changes with the draws.
 # The second's spec sets `version = <n>L,` on a line of its own in R/methods/<name>/__init__.R
 # (the pipeline test raises it in a copy of R/).
-study_methods <- c("welch_t", "wilcoxon", "iterative_fit")
+study_methods <- c("welch_t", "wilcoxon", "iterative_fit", "permutation")
+
+# One of study_methods whose fit() draws random numbers, with an estimate or p_value that changes
+# with the draws. The pipeline tests check that it draws from its replicate's analysis substream.
+# NULL when no method of the study draws; those tests are then skipped.
+study_drawing_method <- "permutation"
 
 # method_settings for one of study_methods other than the first, which change its resolved
 # settings.

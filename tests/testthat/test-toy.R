@@ -1,4 +1,4 @@
-# Tests of the toy study: the values of welch_t, wilcoxon and iterative_fit, and the methods of
+# Tests of the toy study: the values of welch_t, wilcoxon, iterative_fit and permutation, and the methods of
 # experiments/toy_two_arm.R. Delete this file with the toy parts (NEW_PROJECT.md step 6); the
 # generic tests use helper-study.R instead.
 
@@ -9,15 +9,15 @@ toy_data <- function(B) {
   generate$generate_scenario(scenario, B, lecuyer_states(42L, B))
 }
 
-test_that("toy_two_arm runs welch_t, wilcoxon and iterative_fit", {
+test_that("toy_two_arm runs welch_t, wilcoxon, iterative_fit and permutation", {
   env <- new.env()
   source(file.path(repo_root, "experiments", "toy_two_arm.R"), local = env)
 
-  expect_identical(env$settings()$methods, c("welch_t", "wilcoxon", "iterative_fit"))
+  expect_identical(env$settings()$methods, c("welch_t", "wilcoxon", "iterative_fit", "permutation"))
 })
 
-test_that("the registry holds the three toy methods", {
-  expect_setequal(names(methods$registry()), c("welch_t", "wilcoxon", "iterative_fit"))
+test_that("the registry holds the four toy methods", {
+  expect_setequal(names(methods$registry()), c("welch_t", "wilcoxon", "iterative_fit", "permutation"))
 })
 
 # One replicate by hand: every treatment value above every control value.
@@ -87,7 +87,7 @@ test_that("iterative_fit skips replicates with more than max_n observations per 
 
 # Slow: each toy method's test holds its level under the null. B = 2000 gives a Monte Carlo SE of
 # about 0.005 at alpha = 0.05; the bounds are about 3 SEs.
-for (name in c("welch_t", "wilcoxon", "iterative_fit")) {
+for (name in c("welch_t", "wilcoxon", "iterative_fit", "permutation")) {
   test_that(paste0(name, ": type I error is near alpha under the null (normal, n = 30 per arm)"), {
     skip_if_not_slow()
     B <- 2000L
@@ -127,6 +127,41 @@ test_that("iterative_fit gives a failure row that names the problem when an arm 
   rows <- methods$run_method(
     "iterative_fit", data, settings = list(), alpha = 0.05, rng_states = replicate_rng_states(data)
   )
+
+  expect_identical(rows$status, "failure")
+  expect_match(rows$error_message, "both arms")
+})
+
+test_that("permutation gives the mean difference and a permutation p-value near the exact one", {
+  data <- separated_data
+  rows <- methods$run_method(
+    "permutation", data, list(n_permutations = 999L), alpha = 0.15, rng_states = replicate_rng_states(data)
+  )
+
+  expect_equal(rows$estimate, 3)
+  # 2 of the choose(6, 3) = 20 label splits give |difference| >= 3; the p-value is on the 1 / 1000 grid.
+  expect_lt(abs(rows$p_value - 0.1), 0.03)
+  expect_equal(rows$p_value * 1000, round(rows$p_value * 1000))
+  expect_identical(rows$reject, rows$p_value < 0.15)
+  expect_identical(rows$convergence_status, "converged_ok")
+})
+
+test_that("permutation's rows depend only on the replicates' RNG states", {
+  data <- toy_data(B = 3L)
+  run <- function(seed) {
+    rows <- methods$run_method("permutation", data, list(), alpha = 0.05, rng_states = replicate_rng_states(data, seed))
+    rows$time_seconds <- NULL
+    rows
+  }
+
+  expect_identical(run(1L), run(1L))
+  expect_false(identical(run(1L)$p_value, run(2L)$p_value))
+})
+
+test_that("permutation gives a failure row that names the problem when an arm is empty", {
+  data <- data.frame(scenario_id = 1L, replicate = 1L, arm = "control", y = c(1, 2, 3))
+
+  rows <- methods$run_method("permutation", data, list(), alpha = 0.05, rng_states = replicate_rng_states(data))
 
   expect_identical(rows$status, "failure")
   expect_match(rows$error_message, "both arms")

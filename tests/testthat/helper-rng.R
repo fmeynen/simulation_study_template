@@ -32,3 +32,21 @@ first_draws <- function(states) {
     stats::rnorm(1L)
   }, numeric(1L)))
 }
+
+# The RNG states of replicates 1..B of one scenario and stage, derived from the scheme documented
+# in the pipeline header (independently of the pipeline's code): set.seed(seed_base) with
+# L'Ecuyer-CMRG gives the base state; scenario s owns stream 2 * (s - 1) + 1 (generation) and
+# 2 * (s - 1) + 2 (analysis); replicate b uses substream b of it.
+scheme_states <- function(seed_base, scenario_id, stage, B) {
+  state <- withr::with_seed(seed_base, .Random.seed,
+    .rng_kind = "L'Ecuyer-CMRG", .rng_normal_kind = "Inversion", .rng_sample_kind = "Rejection"
+  )
+  n_streams <- 2L * (scenario_id - 1L) + switch(stage, generation = 1L, analysis = 2L)
+  for (i in seq_len(n_streams)) state <- parallel::nextRNGStream(state)
+  states <- vector("list", B)
+  for (b in seq_len(B)) {
+    states[[b]] <- state
+    state <- parallel::nextRNGSubStream(state)
+  }
+  states
+}

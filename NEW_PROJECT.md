@@ -20,8 +20,8 @@ with yours: the tests fail in between and pass again after step 7. Step 8 update
    - `R/generate/toy.R`, if step 4 did not replace it, and the toy wording in the headers of
      `R/generate/__init__.R` (`name <- "toy"`, "Model (toy study)") and `R/scenarios/__init__.R`
      ("Grid columns (toy study ...)");
-   - `R/methods/welch_t/`, `R/methods/wilcoxon/`, `R/methods/iterative_fit/` (unless you keep
-     one), and their lines in the `box::use()` and in `registry()` of `R/methods/__init__.R`;
+   - `R/methods/welch_t/`, `R/methods/wilcoxon/`, `R/methods/iterative_fit/`,
+     `R/methods/permutation/` (unless you keep one), and their lines in the `box::use()` and in `registry()` of `R/methods/__init__.R`;
    - `experiments/toy_two_arm.R`;
    - `reports/drafts/toy_two_arm.qmd`;
    - `results/summaries/toy_two_arm/`;
@@ -33,8 +33,9 @@ with yours: the tests fail in between and pass again after step 7. Step 8 update
    local only: delete the run folder, then `store$prune(dry_run = FALSE)` deletes its files.
 7. Your first experiment, `experiments/<name>.R` (copy the shape of the toy experiment), and:
    - in `tests/testthat/helper-study.R`, set `study_experiment` to `<name>`, `study_grid()` to a
-     small grid of your columns, `study_methods` to your registered methods (at least two) and
-     `study_override` to a setting of one of them;
+     small grid of your columns, `study_methods` to your registered methods (at least two),
+     `study_override` to a setting of one of them and `study_drawing_method` to one that draws
+     random numbers (NULL if none does);
    - its golden test `tests/testthat/test-golden-<name>.R` and fixture, made with
      `make_golden("<name>")` (`tests/testthat/fixtures/golden.R`);
    - a full run, `Rscript experiments/<name>.R`; commit its summary
