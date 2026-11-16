@@ -1,9 +1,11 @@
-box::use(R/store, R/scenarios)
+# Method and experiment names in this file are labels only: the store never runs a method, so
+# they need not be registered. The pinned run key below depends on the names in key_settings().
+box::use(R/store)
 
 key_settings <- function() {
   list(
     name = "toy_two_arm",
-    grid = scenarios$build_grid(n = c(5, 8), effect = c(0, 0.5), distribution = "normal"),
+    grid = data.frame(scenario_id = 1:4, n = c(5L, 8L, 5L, 8L), effect = c(0, 0, 0.5, 0.5), distribution = "normal"),
     B = 3L,
     seed_base = 1L,
     methods = c("welch_t", "wilcoxon"),
@@ -20,26 +22,26 @@ key_versions <- function() {
 run_inputs <- function(name = "store_test", smoke = NULL) {
   settings <- list(
     name = name,
-    grid = scenarios$build_grid(n = 5, effect = c(0, 1), distribution = "normal"),
+    grid = data.frame(scenario_id = 1:2, n = 5L, effect = c(0, 1), distribution = "normal"),
     B = 2L,
     seed_base = 7L,
-    methods = "welch_t",
-    method_settings = list(welch_t = list()),
+    methods = "method_a",
+    method_settings = list(method_a = list()),
     alpha = 0.05,
     smoke = smoke
   )
   settings <- settings[!vapply(settings, is.null, logical(1L))]
   list(
     settings = settings,
-    versions = list(welch_t = 1L, generator = 1L),
+    versions = list(method_a = 1L, generator = 1L),
     units = data.frame(
-      scenario_id = 1:2, method = "welch_t", method_version = 1L, status = "success",
+      scenario_id = 1:2, method = "method_a", method_version = 1L, status = "success",
       n_replicates = 2L, n_failures = 0L, time_seconds = c(0.01, 0.02)
     ),
     results = data.frame(
       scenario_id = c(1L, 1L, 2L, 2L), replicate = c(1L, 2L, 1L, 2L), estimate = c(0.1, -0.2, 1.1, 0.9)
     ),
-    aggregation = data.frame(scenario_id = 1:2, method = "welch_t", n_replicates = 2L, bias = c(-0.05, 0))
+    aggregation = data.frame(scenario_id = 1:2, method = "method_a", n_replicates = 2L, bias = c(-0.05, 0))
   )
 }
 
@@ -57,9 +59,9 @@ test_that("the run key is pinned for a fixed input", {
 
 test_that("the run key does not depend on the order of settings, top level or nested", {
   settings <- key_settings()
-  settings$method_settings <- list(welch_t = list(a = 1, b = "x"), wilcoxon = list(exact = TRUE))
+  settings$method_settings <- list(method_a = list(a = 1, b = "x"), method_b = list(exact = TRUE))
   reordered <- rev(settings)
-  reordered$method_settings <- list(wilcoxon = list(exact = TRUE), welch_t = list(b = "x", a = 1))
+  reordered$method_settings <- list(method_b = list(exact = TRUE), method_a = list(b = "x", a = 1))
 
   expect_identical(store$run_key(reordered, rev(key_versions())), store$run_key(settings, key_versions()))
 })
@@ -94,7 +96,7 @@ test_that("the run key changes with B, the grid, a method version and a schema v
   expect_false(store$run_key(settings, key_versions()) == key)
 
   versions <- key_versions()
-  versions$welch_t <- 2L
+  versions$method_a <- 2L
   expect_false(store$run_key(key_settings(), versions) == key)
 
   versions <- key_versions()
@@ -162,7 +164,7 @@ test_that("the summary CSV holds the aggregation rows and the JSON the run key",
   expect_identical(json$experiment, "store_test")
   expect_false(json$smoke)
   expect_identical(nrow(json$settings$grid), nrow(inputs$settings$grid))
-  expect_identical(json$versions$welch_t, 1L)
+  expect_identical(json$versions$method_a, 1L)
   expect_true(all(c("created_at", "git_commit") %in% names(json)))
 })
 
@@ -273,11 +275,11 @@ test_that("run folders and smoke summaries are git-ignored, full summaries are n
   }
   key <- "0123456789abcdef"
 
-  expect_true(ignored(paste0("results/runs/toy_two_arm/", key, "/manifest.rds")))
-  expect_true(ignored(paste0("results/summaries/toy_two_arm/", key, "_smoke.csv")))
-  expect_false(ignored(paste0("results/summaries/toy_two_arm/", key, ".csv")))
-  expect_true(ignored(paste0("results/units/welch_t/", key, ".rds")))
-  expect_true(ignored(paste0("data/generated/toy/", key, ".rds")))
+  expect_true(ignored(paste0("results/runs/store_test/", key, "/manifest.rds")))
+  expect_true(ignored(paste0("results/summaries/store_test/", key, "_smoke.csv")))
+  expect_false(ignored(paste0("results/summaries/store_test/", key, ".csv")))
+  expect_true(ignored(paste0("results/units/method_a/", key, ".rds")))
+  expect_true(ignored(paste0("data/generated/generator_a/", key, ".rds")))
   expect_true(ignored("results/index.sqlite"))
 })
 
@@ -295,9 +297,9 @@ counting <- function(value) {
   )
 }
 
-cache_unit <- function(compute, key = list(scenario_key = "abc", method = "welch_t", method_version = 1L)) {
+cache_unit <- function(compute, key = list(scenario_key = "abc", method = "method_a", method_version = 1L)) {
   store$cached("unit", key, compute,
-    source = "welch_t", source_version = 1L,
+    source = "method_a", source_version = 1L,
     schema_versions = list(results_schema = 1L)
   )
 }
@@ -348,8 +350,8 @@ test_that("cached() computes and stores a unit once, then reuses it", {
   expect_identical(second$value, data.frame(x = 1:3))
   expect_identical(first$key, second$key)
   expect_match(first$key, "^[0-9a-f]{16}$")
-  expect_identical(first$path, file.path(root, "units", "welch_t", paste0(first$key, ".rds")))
-  expect_identical(first$relative_path, paste0("units/welch_t/", first$key, ".rds"))
+  expect_identical(first$path, file.path(root, "units", "method_a", paste0(first$key, ".rds")))
+  expect_identical(first$relative_path, paste0("units/method_a/", first$key, ".rds"))
   expect_identical(second$relative_path, first$relative_path)
   expect_identical(readRDS(first$path), data.frame(x = 1:3))
 })
@@ -369,10 +371,12 @@ test_that("generated data goes under the data root, keyed separately from units"
   root <- local_results_root()
   key <- list(scenario = list(n = 5), seed_base = 1)
 
-  generated <- suppressMessages(store$cached("generated", key, function() "data", source = "toy", source_version = 1L))
-  unit <- suppressMessages(store$cached("unit", key, function() "rows", source = "welch_t", source_version = 1L))
+  generated <- suppressMessages(
+    store$cached("generated", key, function() "data", source = "generator_a", source_version = 1L)
+  )
+  unit <- suppressMessages(store$cached("unit", key, function() "rows", source = "method_a", source_version = 1L))
 
-  expect_identical(generated$path, file.path(root, "data", "generated", "toy", paste0(generated$key, ".rds")))
+  expect_identical(generated$path, file.path(root, "data", "generated", "generator_a", paste0(generated$key, ".rds")))
   expect_identical(unit$status, "computed")
   expect_identical(unit$value, "rows")
   expect_identical(readRDS(generated$path), "data")
@@ -392,7 +396,7 @@ test_that("a different key computes a new file", {
 test_that("the index has one row per stored file with its metadata", {
   root <- local_results_root()
   run <- suppressMessages(cache_unit(function() 42))
-  suppressMessages(store$cached("generated", list(g = 1), function() 1, source = "toy", source_version = 3L))
+  suppressMessages(store$cached("generated", list(g = 1), function() 1, source = "generator_a", source_version = 3L))
 
   rows <- index_rows(root)
   expect_setequal(
@@ -405,15 +409,15 @@ test_that("the index has one row per stored file with its metadata", {
   expect_identical(nrow(rows), 2L)
   unit <- rows[rows$kind == "unit", ]
   expect_identical(unit$key, run$key)
-  expect_identical(unit$path, paste0("units/welch_t/", run$key, ".rds"))
+  expect_identical(unit$path, paste0("units/method_a/", run$key, ".rds"))
   expect_identical(unit$md5, unname(tools::md5sum(run$path)))
-  expect_identical(unit$source, "welch_t")
+  expect_identical(unit$source, "method_a")
   expect_identical(unit$source_version, 1L)
   expect_identical(jsonlite::fromJSON(unit$schema_versions), list(results_schema = 1L))
   expect_match(unit$created_at, "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}[+-]\\d{2}:\\d{2}$")
   expect_gte(unit$time_seconds, 0)
   generated <- rows[rows$kind == "generated", ]
-  expect_identical(generated$path, paste0("generated/toy/", generated$key, ".rds"))
+  expect_identical(generated$path, paste0("generated/generator_a/", generated$key, ".rds"))
   expect_identical(generated$source_version, 3L)
 })
 
@@ -468,19 +472,19 @@ test_that("an error in compute() writes no file and no index row", {
 test_that("cached() stops on an unknown kind and an unsafe source name", {
   local_results_root()
 
-  expect_error(store$cached("cache", list(a = 1), function() 1, "welch_t", 1L), "kind")
+  expect_error(store$cached("cache", list(a = 1), function() 1, "method_a", 1L), "kind")
   expect_error(store$cached("unit", list(a = 1), function() 1, "../x", 1L), "source")
 })
 
 test_that("lookup() gives the reuse check of cached() without computing or reading", {
   root <- local_results_root()
-  key <- list(scenario_key = "abc", method = "welch_t", method_version = 1L)
+  key <- list(scenario_key = "abc", method = "method_a", method_version = 1L)
 
-  before <- store$lookup("unit", key, "welch_t")
+  before <- store$lookup("unit", key, "method_a")
   stored <- suppressMessages(cache_unit(function() "v", key))
-  after <- store$lookup("unit", key, "welch_t")
+  after <- store$lookup("unit", key, "method_a")
   file.remove(stored$path)
-  removed <- store$lookup("unit", key, "welch_t")
+  removed <- store$lookup("unit", key, "method_a")
 
   expect_identical(before$reason, "no index entry")
   expect_identical(after$reason, NA_character_)
@@ -493,7 +497,7 @@ test_that("lookup() gives the reuse check of cached() without computing or readi
 
 test_that("cached() records time_seconds when given, instead of the time compute() took", {
   root <- local_results_root()
-  suppressMessages(store$cached("unit", list(a = 1), function() "v", "welch_t", 1L, time_seconds = 12.5))
+  suppressMessages(store$cached("unit", list(a = 1), function() "v", "method_a", 1L, time_seconds = 12.5))
 
   expect_identical(index_rows(root)$time_seconds, 12.5)
 })

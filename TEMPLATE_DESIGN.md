@@ -1,7 +1,7 @@
 # Simulation study template: design
 
-Status: design agreed on 2026-11-13, including persistence ([Section 9](#9-persistence)); nothing
-built yet.
+Status: built (2026-11-16). The seven modules, the toy study, its draft report, the golden
+workflow and the tests follow this design; the module headers are the current interfaces.
 
 This document describes the GitHub template repository `simulation_study_template` for future R
 simulation studies. It draws on two existing repositories and on the idea of *deep modules*:
@@ -143,6 +143,7 @@ Every `__init__.R` starts with a header like the one below, before any code. It 
 agent reads to use the module.
 
 ```r
+# nolint start: commented_code_linter. The interface header below reads like code on purpose.
 # Module: aggregate ----------------------------------------------------------------------------
 # Purpose: turns per-replicate result rows into one row of performance metrics per
 #   scenario x method.
@@ -161,12 +162,14 @@ agent reads to use the module.
 #   - Reads or writes files (the store does that).
 # Tests: tests/testthat/test-aggregate.R
 # ---------------------------------------------------------------------------------------------
+# nolint end
 
 #' @export
 box::use(./metrics[aggregate_results])
 ```
 
-Internals live in other files in the same folder (`metrics.R`, `eligibility.R`, …). A module may
+The `nolint` markers keep `commented_code_linter` off for the header only, since its lines parse
+as R. Internals live in other files in the same folder (`metrics.R`, `eligibility.R`, …). A module may
 contain sub-modules; only `__init__.R` decides what is exported.
 
 ## 5. Method contract
@@ -458,11 +461,12 @@ aggregation table) and `<run key>.json` (settings, versions, run key, creation t
 
 ### Verify when building
 
-- Verified on 2026-11-13 (R 4.6, Windows): `file.rename()` replaces an existing target. The
-  store tests overwrite stored files, so this stays checked.
-- SQLite locking on network or synced drives (OneDrive), where locks can be unreliable; the
-  README should say to keep `results/` on a local disk.
-- Index growth and lookup speed with tens of thousands of units.
+Closed on 2026-11-16; the outcomes are in `BACKLOG.md` (Verified, Known limitations):
+
+- `file.rename()` replaces an existing target (R 4.6, Windows); the store tests keep checking it.
+- SQLite locking on OneDrive or network drives: not tested; the README and the store header say
+  to keep the results and data roots on a local disk.
+- Index growth: with 20,000 units a lookup takes 4-13 ms and `list_files()` 2.5 s.
 
 ## 10. Documentation for humans and agents
 
@@ -536,18 +540,11 @@ location shift `effect` (0 for the null).
 Aggregation shows bias, MSE, coverage, type I error, power, convergence shares and run time. The
 smoke run takes seconds; the golden test uses two scenarios and B = 2.
 
-**`NEW_PROJECT.md` checklist** (created with the template):
-
-1. Create the repo from the template; rename `<project>.Rproj`; set the title in `README.md`.
-2. `renv::restore()`; run the tests (all pass on the toy study).
-3. Write the first `CONTEXT.md` terms.
-4. Replace `R/generate/` with your data-generating model; adjust `R/scenarios/` columns.
-5. Add your first real method under `R/methods/`; make the contract test pass.
-6. Add your first experiment under `experiments/`; make its golden fixture.
-7. Delete the toy parts: `R/methods/welch_t/`, `wilcoxon/`, `iterative_fit/` (unless used),
-   `experiments/toy_two_arm.R`, `fixtures/golden_toy_two_arm.rds`, `test-golden-toy_two_arm.R`,
-   and the toy section of the README.
-8. Update `CLAUDE.md` section 1 and the module map.
+**`NEW_PROJECT.md` checklist** (created with the template): it keeps the toy study until the new
+model and first method exist, then deletes every toy file and points the generic tests at the new
+study through one file, `tests/testthat/helper-study.R` (the study under test). Tests of the toy
+study itself are in `tests/testthat/test-toy.R` and are deleted with it. The checklist itself is
+in `NEW_PROJECT.md`.
 
 ## 14. Decision log
 
@@ -563,6 +560,7 @@ smoke run takes seconds; the golden test uses two scenarios and B = 2.
 | Settings | `settings(smoke = FALSE)` function in the experiment file |
 | RNG / parallel | Built in: L'Ecuyer streams per scenario and stage, substream per replicate; PSOCK |
 | Tests | Interface tests, method contract test, golden test per experiment, lint test; oracle tests allowed next to the module; slow tests gated |
+| Generic tests | Take the study-specific values (experiment, grid, methods) from `tests/testthat/helper-study.R`; toy tests in `test-toy.R` |
 | CI | None |
 | Dependencies | renv from day one |
 | Style | RealiseD's styler/lintr rules with the statistical-notation exception |

@@ -1,8 +1,9 @@
 # Experiment: toy_two_arm
 # Question: how do Welch's t-test, the Wilcoxon rank-sum test and a Huber M-estimate of the shift
 #   (iterative_fit) do on normal and skewed (lognormal) data?
-# Expected run time: smoke ~5 s (serial); full ~3 min on a Windows laptop in serial, less in
-#   parallel (the full run uses default_n_cores() workers).
+# Run time (measured 2026-11-16, Windows 11 laptop, 4 physical cores, R 4.6.1, empty store,
+#   without R start-up): smoke 1 s (serial); full 1.5 min in parallel with default_n_cores() = 3
+#   workers, 2.6 min in serial. A rerun that reuses every stored file takes a few seconds.
 
 box::use(R/scenarios, R/pipeline)
 

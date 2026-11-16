@@ -1,12 +1,12 @@
-box::use(R/pipeline, R/scenarios, R/store)
+box::use(R/pipeline, R/store)
 
 prune_settings <- function(name = "prune_test", seed_base = 1L, smoke = NULL) {
   settings <- list(
     name = name,
-    grid = scenarios$build_grid(n = 5, effect = c(0, 1), distribution = "normal"),
+    grid = study_grid()[1:2, ],
     B = 2L,
     seed_base = seed_base,
-    methods = "welch_t",
+    methods = study_methods[[1L]],
     method_settings = list(),
     alpha = 0.05,
     smoke = smoke
@@ -47,7 +47,7 @@ test_that("list_files() reports every stored file, its size and the runs that us
     files,
     c("path", "kind", "source", "source_version", "size_bytes", "created_at", "n_runs", "runs")
   )
-  # 2 scenarios x (generated data + one welch_t unit) per seed; the two names share seed 1.
+  # 2 scenarios x (generated data + one unit) per seed; the two names share seed 1.
   expect_identical(nrow(files), 8L)
   expect_identical(sort(unique(files$kind)), c("generated", "unit"))
   expect_true(all(files$size_bytes > 0))

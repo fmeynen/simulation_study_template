@@ -2,31 +2,38 @@
 
 ## 1. What this repo is
 
-A template for R simulation studies, built from box modules under `R/`. Status: layout only; the
-modules are not built yet (design: `TEMPLATE_DESIGN.md`). Each module's interface is the header of
-its `__init__.R`.
+A template for R simulation studies, built from box modules under `R/`. Status: built; the toy
+study `toy_two_arm` runs end to end (design: `TEMPLATE_DESIGN.md`). Each module's interface is the
+header of its `__init__.R`; read the header, not the code, to use a module.
 
 | Module | Does |
 |---|---|
 | `R/scenarios/` | Builds and validates the scenario grid |
 | `R/generate/` | Generates the data of one scenario |
 | `R/methods/` | The method contract, registry and `run_method()`; one sub-folder per method |
-| `R/pipeline/` | Runs an experiment: generate, analyse, aggregate, save |
+| `R/pipeline/` | Runs an experiment: generate, analyse, aggregate, save; serial or on a PSOCK cluster |
 | `R/aggregate/` | Performance metrics per scenario x method |
-| `R/store/` | Stored files, keys, the SQLite index, clean-up |
+| `R/store/` | Stored files, keys, the SQLite index, run folders, summaries, clean-up |
 | `R/report/` | Loads stored results for reports; tables and plots |
+
+Test-only modules: `tests/testthat/fixtures/golden.R` (the golden workflow). The study-specific
+values of the generic tests are in `tests/testthat/helper-study.R`.
 
 ## 2. Commands
 
 Run from the repo root.
 
-- Fast tests: `Rscript tests/testthat.R`
+- Fast tests (about 1 min): `Rscript tests/testthat.R`
 - All tests: `RUN_SLOW_TESTS=true Rscript tests/testthat.R` (a slow test starts with
   `skip_if_not_slow()`)
 - Run an experiment: `Rscript experiments/<name>.R`
-- Smoke run: call `pipeline$run_experiment(settings(smoke = TRUE))` from a script file
-- Lint: `Rscript -e "for (d in c('R', 'experiments', 'tests')) print(lintr::lint_dir(d))"`; style: `Rscript -e "styler::style_dir()"`
-  (it puts spaces around `/` inside `box::use()`; undo that, see `BACKLOG.md`)
+- Smoke run: put `source("experiments/<name>.R")` and
+  `pipeline$run_experiment(settings(smoke = TRUE))` in a script file; run it with `Rscript`
+- Render a report: `quarto render reports/drafts/<name>.qmd` (add `-P smoke:true` after a smoke
+  run); from the repo root only
+- Lint: `Rscript -e "for (d in c('R', 'experiments', 'tests')) print(lintr::lint_dir(d))"`
+- Style: `Rscript -e "styler::style_dir()"` (it puts spaces around `/` inside `box::use()`; undo
+  that, see `BACKLOG.md`)
 - Packages: `Rscript -e "renv::status()"`
 
 ## 3. Windows notes
@@ -53,6 +60,10 @@ Run from the repo root.
   must pass.
 - New question: `experiments/<name>.R` + `tests/testthat/test-golden-<name>.R` + a fixture made
   with `make_golden("<name>")` (`tests/testthat/fixtures/golden.R`).
+- New report: `reports/drafts/<name>.qmd`, loading results only with `report$load_results()`.
+- Tests: generic tests take study-specific values (grid, methods, experiment) from
+  `tests/testthat/helper-study.R`, never by name; tests of the toy study go in
+  `tests/testthat/test-toy.R`.
 - External code: `reference/<source>/`, unchanged, with a `DIFFERENCES.md`.
 
 ## Agent skills

@@ -1,13 +1,13 @@
-box::use(R/pipeline, R/scenarios, R/methods, R/store)
+# The study under test (study_grid(), study_methods, ...) is in helper-study.R.
+box::use(R/pipeline, R/scenarios, R/methods, R/store, R/generate)
 
-toy_settings <- function(grid = scenarios$build_grid(n = c(5, 8), effect = c(0, 1), distribution = "normal"),
-                         B = 3L, seed_base = 123L) {
+study_settings <- function(grid = study_grid(), B = 3L, seed_base = 123L) {
   list(
     name = "pipeline_test",
     grid = grid,
     B = B,
     seed_base = seed_base,
-    methods = "welch_t",
+    methods = study_methods[[1L]],
     method_settings = list(),
     alpha = 0.05
   )
@@ -23,7 +23,7 @@ run_quietly <- function(settings, env = parent.frame()) {
 draw_columns <- c("scenario_id", "replicate", "method", "estimate", "se", "df", "p_value")
 
 test_that("run_experiment() returns the result rows and the aggregation table", {
-  run <- run_quietly(toy_settings(B = 3L))
+  run <- run_quietly(study_settings(B = 3L))
 
   expect_identical(names(run$results), names(methods$result_columns))
   expect_identical(nrow(run$results), 4L * 3L)
@@ -32,8 +32,8 @@ test_that("run_experiment() returns the result rows and the aggregation table", 
 })
 
 test_that("the draws of replicate b of a scenario are the same whether B is 3 or 10", {
-  small <- run_quietly(toy_settings(B = 3L))$results
-  large <- run_quietly(toy_settings(B = 10L))$results
+  small <- run_quietly(study_settings(B = 3L))$results
+  large <- run_quietly(study_settings(B = 10L))$results
 
   large <- large[large$replicate <= 3L, draw_columns]
   rownames(large) <- NULL
@@ -41,9 +41,9 @@ test_that("the draws of replicate b of a scenario are the same whether B is 3 or
 })
 
 test_that("the draws of a scenario do not depend on the order in which scenarios are processed", {
-  grid <- toy_settings()$grid
-  forward <- run_quietly(toy_settings(grid = grid))$results
-  backward <- run_quietly(toy_settings(grid = grid[rev(seq_len(nrow(grid))), ]))$results
+  grid <- study_settings()$grid
+  forward <- run_quietly(study_settings(grid = grid))$results
+  backward <- run_quietly(study_settings(grid = grid[rev(seq_len(nrow(grid))), ]))$results
 
   backward <- backward[order(backward$scenario_id, backward$replicate), draw_columns]
   rownames(backward) <- NULL
@@ -51,15 +51,15 @@ test_that("the draws of a scenario do not depend on the order in which scenarios
 })
 
 test_that("streams follow scenario_id: scenarios with the same values get different draws", {
-  one <- scenarios$build_grid(n = 5, effect = 0, distribution = "normal")
-  results <- run_quietly(toy_settings(grid = scenarios$bind_grids(one, one)))$results
+  one <- study_grid()[1L, ]
+  results <- run_quietly(study_settings(grid = scenarios$bind_grids(one, one)))$results
 
   expect_false(any(results$estimate[results$scenario_id == 1L] == results$estimate[results$scenario_id == 2L]))
 })
 
 test_that("the draws change with seed_base", {
-  first <- run_quietly(toy_settings(seed_base = 1L))$results
-  second <- run_quietly(toy_settings(seed_base = 2L))$results
+  first <- run_quietly(study_settings(seed_base = 1L))$results
+  second <- run_quietly(study_settings(seed_base = 2L))$results
 
   expect_false(any(first$estimate == second$estimate))
 })
@@ -68,33 +68,33 @@ test_that("run_experiment() leaves the caller's RNG state unchanged", {
   withr::local_seed(5L)
   before <- .Random.seed
 
-  run_quietly(toy_settings())
+  run_quietly(study_settings())
 
   expect_identical(.Random.seed, before)
 })
 
 test_that("run_experiment() reports progress and ends with the aggregation table", {
   local_results_root()
-  expect_message(pipeline$run_experiment(toy_settings()), "type_i_error")
+  expect_message(pipeline$run_experiment(study_settings()), "type_i_error")
 })
 
 test_that("run_experiment() stops on missing or unknown settings and unregistered methods", {
-  settings <- toy_settings()
+  settings <- study_settings()
 
   expect_error(run_quietly(settings[setdiff(names(settings), "seed_base")]), "Missing setting.*'seed_base'")
   expect_error(run_quietly(c(settings, list(n_core = 2L))), "Unknown setting.*'n_core'")
 
-  settings$methods <- c("welch_t", "welch")
-  expect_error(run_quietly(settings), "'welch'")
+  settings$methods <- c(study_methods[[1L]], "no_such_method")
+  expect_error(run_quietly(settings), "'no_such_method'")
 
-  settings <- toy_settings()
-  settings$method_settings <- list(wilcox = list())
-  expect_error(run_quietly(settings), "method_settings.*'wilcox'")
+  settings <- study_settings()
+  settings$method_settings <- list(no_such_method = list())
+  expect_error(run_quietly(settings), "method_settings.*'no_such_method'")
 })
 
 test_that("run_experiment() stops on a smoke setting that is not TRUE or FALSE", {
   for (smoke in list(NA, "yes", c(TRUE, FALSE), 1)) {
-    expect_error(run_quietly(c(toy_settings(), list(smoke = smoke))), "'smoke' must be TRUE or FALSE")
+    expect_error(run_quietly(c(study_settings(), list(smoke = smoke))), "'smoke' must be TRUE or FALSE")
   }
 })
 
@@ -102,7 +102,7 @@ test_that("run_experiment() stops on a smoke setting that is not TRUE or FALSE",
 
 test_that("the handle points at the run folder and the summary under the results root", {
   root <- local_results_root()
-  run <- suppressMessages(pipeline$run_experiment(toy_settings()))
+  run <- suppressMessages(pipeline$run_experiment(study_settings()))
 
   expect_named(run, c("experiment", "run_key", "run_dir", "summary_csv", "summary_json", "results", "aggregation"))
   expect_identical(run$experiment, "pipeline_test")
@@ -118,7 +118,7 @@ test_that("the progress messages name the run key and the run folder", {
   local_results_root()
   messages <- character()
   run <- withCallingHandlers(
-    pipeline$run_experiment(toy_settings()),
+    pipeline$run_experiment(study_settings()),
     message = function(m) {
       messages <<- c(messages, conditionMessage(m))
       invokeRestart("muffleMessage")
@@ -131,8 +131,8 @@ test_that("the progress messages name the run key and the run folder", {
 })
 
 test_that("store$load_run() gives back the results, the aggregation and a manifest with the units", {
-  settings <- toy_settings()
-  settings$methods <- c("welch_t", "wilcoxon")
+  settings <- study_settings()
+  settings$methods <- study_methods[1:2]
   run <- run_quietly(settings)
 
   loaded <- store$load_run(run$experiment, run$run_key)
@@ -154,7 +154,7 @@ test_that("store$load_run() gives back the results, the aggregation and a manife
   expect_identical(length(unique(units$scenario_key)), 4L)
   expect_identical(nrow(units), 4L * 2L)
   expect_identical(unique(units[c("scenario_id", "method")]), units[c("scenario_id", "method")])
-  expect_setequal(paste(units$scenario_id, units$method), paste(rep(1:4, each = 2L), c("welch_t", "wilcoxon")))
+  expect_setequal(paste(units$scenario_id, units$method), paste(rep(1:4, each = 2L), study_methods[1:2]))
   expect_identical(units$status, rep("success", 8L))
   expect_identical(units$n_replicates, rep(3L, 8L))
   expect_identical(units$n_failures, rep(0L, 8L))
@@ -162,8 +162,8 @@ test_that("store$load_run() gives back the results, the aggregation and a manife
 })
 
 test_that("the versions in the manifest hold the requested methods' versions only", {
-  settings <- toy_settings()
-  settings$methods <- c("wilcoxon", "welch_t")
+  settings <- study_settings()
+  settings$methods <- rev(study_methods[1:2])
   run <- run_quietly(settings)
 
   versions <- store$load_run(run$experiment, run$run_key)$manifest$versions
@@ -172,14 +172,14 @@ test_that("the versions in the manifest hold the requested methods' versions onl
     c("methods", "generator", "data_schema", "results_schema", "convergence_status", "aggregation", "rng_scheme")
   )
   specs <- methods$registry()
-  expect_identical(versions$methods, list(wilcoxon = specs$wilcoxon$version, welch_t = specs$welch_t$version))
+  expect_identical(versions$methods, lapply(specs[rev(study_methods[1:2])], function(spec) spec$version))
   expect_identical(versions$rng_scheme, pipeline$rng_scheme_version)
   expect_identical(store$run_key(settings, versions), run$run_key)
 })
 
 test_that("smoke and full settings give different run keys, and only smoke summaries get _smoke", {
-  full <- run_quietly(c(toy_settings(), list(smoke = FALSE)))
-  smoke <- run_quietly(c(toy_settings(), list(smoke = TRUE)))
+  full <- run_quietly(c(study_settings(), list(smoke = FALSE)))
+  smoke <- run_quietly(c(study_settings(), list(smoke = TRUE)))
 
   expect_false(identical(full$run_key, smoke$run_key))
   expect_identical(basename(smoke$summary_csv), paste0(smoke$run_key, "_smoke.csv"))
@@ -189,7 +189,7 @@ test_that("smoke and full settings give different run keys, and only smoke summa
 })
 
 test_that("run_versions() gives the versions the pipeline put in the manifest and the run key", {
-  settings <- toy_settings()
+  settings <- study_settings()
   run <- run_quietly(settings)
 
   versions <- pipeline$run_versions(settings)
@@ -198,8 +198,8 @@ test_that("run_versions() gives the versions the pipeline put in the manifest an
 })
 
 test_that("run_versions() stops on a method that is not registered, naming it", {
-  settings <- toy_settings()
-  settings$methods <- c("welch_t", "no_such_method")
+  settings <- study_settings()
+  settings$methods <- c(study_methods[[1L]], "no_such_method")
 
   expect_error(pipeline$run_versions(settings), "'no_such_method'")
 })
@@ -207,9 +207,9 @@ test_that("run_versions() stops on a method that is not registered, naming it", 
 # Stored stages: reuse and resume ------------------------------------------------------------
 
 two_method_settings <- function(name = "pipeline_test") {
-  settings <- toy_settings()
+  settings <- study_settings()
   settings$name <- name
-  settings$methods <- c("welch_t", "wilcoxon")
+  settings$methods <- study_methods[1:2]
   settings
 }
 
@@ -240,11 +240,11 @@ test_that("a first run computes and stores every unit and the generated data of 
   first <- run_logged(two_method_settings())
 
   expect_identical(first$units$status, rep("success", 8L))
-  expect_length(computing(first$messages, "generated generated/toy/"), 4L)
+  expect_length(computing(first$messages, paste0("generated generated/", generate$name, "/")), 4L)
   expect_length(computing(first$messages, "unit units/"), 8L)
   expect_true(all(grepl("no index entry", computing(first$messages))))
   expect_true(all(file.exists(file.path(root, first$units$unit_path))))
-  expect_length(list.files(file.path(root, "data", "generated", "toy")), 4L)
+  expect_length(list.files(file.path(root, "data", "generated", generate$name)), 4L)
 })
 
 test_that("rerunning recomputes nothing: every unit is skipped_existing and the results are the same", {
@@ -266,13 +266,14 @@ test_that("changing one method's settings recomputes only its units and reuses t
   local_results_root()
   first <- run_logged(two_method_settings())
   settings <- two_method_settings()
-  settings$methods <- c("welch_t", "iterative_fit")
+  overridden <- names(study_override)
+  settings$methods <- c(study_methods[[1L]], overridden)
   run_logged(settings)
-  settings$method_settings <- list(iterative_fit = list(max_iterations = 3L))
+  settings$method_settings <- study_override
   changed <- run_logged(settings)
 
-  expect_identical(changed$units$status[changed$units$method == "welch_t"], rep("skipped_existing", 4L))
-  expect_identical(changed$units$status[changed$units$method == "iterative_fit"], rep("success", 4L))
+  expect_identical(changed$units$status[changed$units$method == study_methods[[1L]]], rep("skipped_existing", 4L))
+  expect_identical(changed$units$status[changed$units$method == overridden], rep("success", 4L))
   expect_length(computing(changed$messages, "generated"), 0L)
   expect_identical(unique(changed$units$scenario_key), unique(first$units$scenario_key))
 })
@@ -297,7 +298,7 @@ test_that("a deleted or changed unit file is recomputed with the reason; the oth
 test_that("a deleted generated data file is recomputed only when a unit needs it", {
   root <- local_results_root()
   first <- run_logged(two_method_settings())
-  unlink(list.files(file.path(root, "data", "generated", "toy"), full.names = TRUE))
+  unlink(list.files(file.path(root, "data", "generated", generate$name), full.names = TRUE))
 
   second <- run_logged(two_method_settings())
   expect_length(computing(second$messages), 0L)
@@ -345,13 +346,17 @@ test_that("bumping one method's version recomputes only that method's units", {
   settings <- two_method_settings()
   first <- run_logged(settings)
 
-  # A copy of R/ in which wilcoxon's version is raised, run in a fresh R session on the same root.
+  # A copy of R/ in which the second method's version is raised, run in a fresh R session on the
+  # same root.
+  bumped <- study_methods[[2L]]
+  old_version <- methods$registry()[[bumped]]$version
   copy <- withr::local_tempdir()
   file.copy(file.path(repo_root, "R"), copy, recursive = TRUE)
-  wilcoxon_file <- file.path(copy, "R", "methods", "wilcoxon", "__init__.R")
-  code <- readLines(wilcoxon_file)
-  expect_length(grep("^  version = 1L,$", code), 1L)
-  writeLines(sub("^  version = 1L,$", "  version = 2L,", code), wilcoxon_file)
+  method_file <- file.path(copy, "R", "methods", bumped, "__init__.R")
+  code <- readLines(method_file)
+  version_line <- paste0("^(\\s*)version = ", old_version, "L,$")
+  expect_length(grep(version_line, code), 1L)
+  writeLines(sub(version_line, paste0("\\1version = ", old_version + 1L, "L,"), code), method_file)
   settings_file <- withr::local_tempfile(fileext = ".rds")
   units_file <- withr::local_tempfile(fileext = ".rds")
   saveRDS(settings, settings_file)
@@ -376,12 +381,12 @@ test_that("bumping one method's version recomputes only that method's units", {
 
   expect_null(attr(output, "status"))
   units <- readRDS(units_file)
-  wilcoxon <- units$method == "wilcoxon"
-  expect_identical(units$status[wilcoxon], rep("success", 4L))
-  expect_identical(units$method_version[wilcoxon], rep(2L, 4L))
-  expect_identical(units$status[!wilcoxon], rep("skipped_existing", 4L))
-  expect_identical(units$unit_key[!wilcoxon], first$units$unit_key[first$units$method == "welch_t"])
-  expect_length(computing(output, "unit units/wilcoxon/"), 4L)
+  is_bumped <- units$method == bumped
+  expect_identical(units$status[is_bumped], rep("success", 4L))
+  expect_identical(units$method_version[is_bumped], rep(old_version + 1L, 4L))
+  expect_identical(units$status[!is_bumped], rep("skipped_existing", 4L))
+  expect_identical(units$unit_key[!is_bumped], first$units$unit_key[first$units$method == study_methods[[1L]]])
+  expect_length(computing(output, paste0("unit units/", bumped, "/")), 4L)
   expect_length(computing(output, "generated"), 0L)
   expect_length(computing(output), 4L)
 })
