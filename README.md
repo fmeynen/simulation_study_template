@@ -30,6 +30,16 @@ costs a few seconds. With `parallel = TRUE` in the settings a run uses `n_cores`
 `pipeline$default_n_cores()`, the physical cores minus one); the results are the same as in serial. Adding a value inside an existing scenario grid renumbers the scenarios and
 changes their random draws; add new grids at the end with `bind_grids()` instead.
 
+## Reports
+
+Reports in `reports/` only load stored results (`report$load_results()`); they never run an
+experiment. Render them from the repo root, so `.Rprofile` sets up renv and `box.path`:
+
+```sh
+quarto render reports/drafts/toy_two_arm.qmd                 # from the committed full-run summary
+quarto render reports/drafts/toy_two_arm.qmd -P smoke:true   # after a smoke run
+```
+
 ## Where the results are
 
 - `results/summaries/<experiment>/<run key>.csv` + `.json`: committed summaries of full runs.

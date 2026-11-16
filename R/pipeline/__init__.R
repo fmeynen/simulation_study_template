@@ -15,6 +15,10 @@
 #     The first five elements are the handle of store$save_run(). results: the result rows of
 #     every scenario x method x replicate (methods$result_columns). aggregation:
 #     aggregate$aggregate_results() of them.
+#   run_versions(settings) -> list
+#     The versions in the run key of a run with these settings (see Saving), from the current
+#     code. store$run_key(settings, run_versions(settings)) is the key run_experiment() saves
+#     the run under; reports use it to find the run. Stops on a method that is not registered.
 #   default_n_cores() -> integer
 #     The number of physical cores minus one, at least 1; 1 when the number of physical cores is
 #     unknown (parallel::detectCores(logical = FALSE) gives NA).
@@ -84,7 +88,7 @@
 # nolint end
 
 #' @export
-box::use(./run[run_experiment])
+box::use(./run[run_experiment, run_versions])
 
 #' @export
 box::use(./rng[rng_scheme_version])

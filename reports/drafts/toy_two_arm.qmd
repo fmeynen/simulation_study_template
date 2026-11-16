@@ -1,0 +1,92 @@
+---
+# Render from the repo root, so the .Rprofile sets box.path and activates renv:
+#   quarto render reports/drafts/toy_two_arm.qmd
+# After a smoke run, render its summary instead:
+#   quarto render reports/drafts/toy_two_arm.qmd -P smoke:true
+# This report only loads stored results (report$load_results()); it never computes them.
+title: "toy_two_arm: Welch, Wilcoxon and a Huber M-estimate on normal and skewed data"
+subtitle: "Draft report"
+format:
+  html:
+    embed-resources: true
+    toc: true
+params:
+  smoke: false
+execute:
+  echo: false
+  warning: false
+---
+
+```{r setup}
+if (is.null(getOption("box.path"))) {
+  stop("box.path is not set. Render from the repo root: quarto render reports/drafts/toy_two_arm.qmd", call. = FALSE)
+}
+box::use(R/report)
+
+experiment <- new.env()
+sys.source(file.path(getOption("box.path"), "experiments", "toy_two_arm.R"), envir = experiment)
+settings <- experiment$settings(smoke = isTRUE(params$smoke))
+summary <- report$load_results("toy_two_arm", settings)
+
+# A smoke grid may lack scenarios for a metric (no true effect other than 0: no power).
+has_values <- function(metric) any(!is.na(summary[[metric]]))
+```
+
+```{r smoke-note, results = "asis"}
+if (isTRUE(settings$smoke)) {
+  cat("::: {.callout-warning}\nThis is a **smoke run** (B = ", settings$B, "): the numbers mean nothing.\n:::\n", sep = "")
+}
+```
+
+## Question and design
+
+How do Welch's t-test (`welch_t`), the Wilcoxon rank-sum test (`wilcoxon`) and a Huber M-estimate
+of the shift (`iterative_fit`) do on normal and on skewed (lognormal) data?
+
+The study has `r nrow(settings$grid)` scenarios (sample size per arm `n`, true effect `effect`,
+`distribution`) with B = `r settings$B` replicates each, and alpha = `r settings$alpha`.
+
+## Type I error
+
+Scenarios with a true effect of 0. The nominal level is `r settings$alpha`.
+
+```{r type-i-error-table, eval = has_values("type_i_error")}
+knitr::kable(report$table_metric(summary, "type_i_error"), digits = 3)
+```
+
+```{r type-i-error-plot, fig.height = 3.5, eval = has_values("type_i_error")}
+report$plot_metric(summary, "type_i_error") +
+  ggplot2::geom_hline(yintercept = settings$alpha, linetype = "dashed")
+```
+
+## Power
+
+Scenarios with a true effect other than 0.
+
+```{r power-table, eval = has_values("power")}
+knitr::kable(report$table_metric(summary, "power"), digits = 3)
+```
+
+```{r power-plot, fig.height = 3.5, eval = has_values("power")}
+report$plot_metric(summary, "power")
+```
+
+## Bias and coverage of the estimate
+
+Only methods that estimate the shift have these (the Wilcoxon test gives none).
+
+```{r bias-plot, fig.height = 5, eval = has_values("bias")}
+report$plot_metric(summary, "bias") + ggplot2::geom_hline(yintercept = 0, linetype = "dashed")
+```
+
+```{r coverage-table, eval = has_values("coverage")}
+knitr::kable(report$table_metric(summary, "coverage"), digits = 3)
+```
+
+## Convergence
+
+Share of replicates whose fit met its stopping rule without warnings.
+
+```{r convergence-table}
+knitr::kable(report$table_metric(summary, "prop_converged_ok"), digits = 3)
+```

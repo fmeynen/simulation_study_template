@@ -5,7 +5,8 @@
 .Ruserdata
 
 # Quarto
-/.quarto/
+.quarto/
+*.quarto_ipynb
 reports/**/*_files/
 reports/**/*.html
 

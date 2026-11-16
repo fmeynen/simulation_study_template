@@ -23,6 +23,17 @@ is_whole <- function(x) {
   is.numeric(x) && length(x) == 1L && is.finite(x) && x == round(x)
 }
 
+check_registered <- function(method_names) {
+  unregistered <- setdiff(method_names, names(methods$registry()))
+  if (length(unregistered) > 0L) {
+    stop(
+      "Method(s) not registered: ", quote_names(unregistered),
+      ". Registered methods: ", quote_names(names(methods$registry())), ".",
+      call. = FALSE
+    )
+  }
+}
+
 check_settings <- function(settings) {
   missing <- setdiff(required_settings, names(settings))
   if (length(missing) > 0L) {
@@ -45,6 +56,7 @@ check_settings <- function(settings) {
   if ("smoke" %in% names(settings) && !(isTRUE(settings$smoke) || isFALSE(settings$smoke))) {
     stop("Setting 'smoke' must be TRUE or FALSE.", call. = FALSE)
   }
+  check_registered(settings$methods)
   if ("parallel" %in% names(settings) && !(isTRUE(settings$parallel) || isFALSE(settings$parallel))) {
     stop("Setting 'parallel' must be TRUE or FALSE.", call. = FALSE)
   }
@@ -68,6 +80,7 @@ check_settings <- function(settings) {
 # The versions in the run key: those of the requested methods only, so registering a new method
 # changes no existing key.
 run_versions <- function(settings) {
+  check_registered(settings$methods)
   specs <- methods$registry()[settings$methods]
   list(
     methods = lapply(specs, function(spec) spec$version),

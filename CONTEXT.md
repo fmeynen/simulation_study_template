@@ -106,6 +106,15 @@ _Avoid_: method object, method definition.
 **Replicate**: one simulated data set of a scenario, numbered `b = 1..B`.
 _Avoid_: repetition, iteration, simulation run.
 
+**Metric column**: a numeric column after `method` in the aggregation table (bias, power,
+`prop_converged_ok`, ...); the report helpers tabulate and plot one at a time.
+_Avoid_: measure, statistic, outcome.
+
+**Report**: a Quarto document under `reports/` that loads stored results through
+`report$load_results()` (the summary, or the replicate rows of a local run folder) and shows them
+with the `report` module's `table_*()` and `plot_*()` helpers; it never computes results.
+_Avoid_: analysis script, notebook.
+
 **Result row**: the output of a method on one replicate, with the fixed result columns
 (`methods$result_columns`).
 _Avoid_: result record, fit result.
@@ -127,6 +136,10 @@ _Avoid_: run id, hash, cache key.
 **Scenario**: one row of the scenario grid: one combination of parameter values (`n`, `effect`,
 `distribution` in the toy study), identified by `scenario_id`.
 _Avoid_: setting, condition, cell.
+
+**Scenario columns**: `scenario_id` and the scenario parameters (`n`, `effect`, `distribution` in
+the toy study), the first columns of the scenario grid and of the aggregation table.
+_Avoid_: key columns, design columns.
 
 **Scenario grid**: the data frame of all scenarios of an experiment, built with
 `scenarios$build_grid()` and `scenarios$bind_grids()`.

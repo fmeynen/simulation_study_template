@@ -9,6 +9,8 @@ Open issues, known limitations and ideas, grouped by topic.
 
 ## Verify when building
 
+- `box.path` from `.Rprofile` with PSOCK workers. Verified with renv active from tests and from
+  experiment scripts run as `Rscript <file>` from the repo root (`tests/testthat/test-box-path.R`).
 - `box.path` from `.Rprofile` with Quarto renders in `reports/`. Verified with renv active from
   tests and from experiment scripts run as `Rscript <file>` from the repo root
   (`tests/testthat/test-box-path.R`).
@@ -17,6 +19,11 @@ Open issues, known limitations and ideas, grouped by topic.
 
 ## Verified
 
+- Quarto renders in `reports/` get `box.path` and renv from the `.Rprofile` only when
+  `quarto render` runs from the repo root, because Quarto starts R in the working directory. From
+  `reports/drafts/` neither is set, and the draft report stops with the command to use (verified
+  on 2026-11-16 with Quarto 1.10.18; the slow tests in `tests/testthat/test-report.R` render the
+  draft report).
 - `file.rename()` replaces an existing target, so the store's atomic writes need no delete first
   (verified on 2026-11-13 with R 4.6, Windows). The store tests overwrite a run's files and a
   changed unit file, so this stays checked; the write keeps a delete-and-retry fallback.

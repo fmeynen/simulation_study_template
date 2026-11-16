@@ -206,11 +206,61 @@ test_that("load_run() stops for an unknown run, naming it, the folder and how to
   expect_error(store$load_run("store_test", "0123456789abcdef"), folder, fixed = TRUE)
 })
 
-test_that("an unsafe experiment name stops", {
+test_that("load_summary() reads the summary of a full or a smoke run back as the aggregation table", {
+  local_results_root()
+  full <- run_inputs()
+  smoke <- run_inputs(smoke = TRUE)
+  smoke$aggregation$bias <- c(1, 2)
+  full_run <- save_inputs(full)
+  smoke_run <- save_inputs(smoke)
+
+  expect_equal(store$load_summary("store_test", full_run$run_key, smoke = FALSE), full$aggregation)
+  expect_equal(store$load_summary("store_test", smoke_run$run_key, smoke = TRUE), smoke$aggregation)
+})
+
+test_that("load_summary() keeps string columns as strings and reads NA back as NA", {
+  local_results_root()
+  inputs <- run_inputs()
+  inputs$aggregation$distribution <- c("normal", "lognormal")
+  inputs$aggregation$power <- c(NA, 0.5)
+  run <- save_inputs(inputs)
+
+  summary <- store$load_summary("store_test", run$run_key, smoke = FALSE)
+  expect_type(summary$method, "character")
+  expect_identical(summary$distribution, c("normal", "lognormal"))
+  expect_identical(summary$power, c(NA, 0.5))
+})
+
+test_that("load_summary() reads a column that is NA throughout back as double, not logical", {
+  local_results_root()
+  inputs <- run_inputs()
+  inputs$aggregation$power <- NA_real_
+  run <- save_inputs(inputs)
+
+  expect_identical(store$load_summary("store_test", run$run_key, smoke = FALSE)$power, c(NA_real_, NA_real_))
+})
+
+test_that("load_summary() stops for a missing summary, naming it, the file and how to make it", {
+  root <- local_results_root()
+  run <- save_inputs(run_inputs())
+  file <- file.path(root, "summaries", "store_test", paste0(run$run_key, "_smoke.csv"))
+
+  expect_error(
+    store$load_summary("store_test", run$run_key, smoke = TRUE),
+    paste0("'", run$run_key, "'.*'store_test'.*experiments/store_test\\.R first")
+  )
+  expect_error(store$load_summary("store_test", run$run_key, smoke = TRUE), file, fixed = TRUE)
+  expect_error(store$load_summary("store_test", "0123456789abcdef", smoke = FALSE), "first")
+})
+
+test_that("an unsafe experiment name or run key stops", {
   local_results_root()
 
   expect_error(save_inputs(run_inputs(name = "../escape")), "experiment name")
   expect_error(store$load_run("a b", "0123456789abcdef"), "experiment name")
+  expect_error(store$load_summary("a b", "0123456789abcdef", smoke = FALSE), "experiment name")
+  expect_error(store$load_summary("store_test", "../x", smoke = FALSE), "run key")
+  expect_error(store$load_summary("store_test", "0123456789abcdef", smoke = NA), "smoke")
 })
 
 # Git ignores --------------------------------------------------------------------------------

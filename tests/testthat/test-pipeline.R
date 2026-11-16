@@ -188,6 +188,20 @@ test_that("smoke and full settings give different run keys, and only smoke summa
   expect_identical(store$load_run(smoke$experiment, smoke$run_key)$manifest$smoke, TRUE)
 })
 
+test_that("run_versions() gives the versions the pipeline put in the manifest and the run key", {
+  settings <- toy_settings()
+  run <- run_quietly(settings)
+
+  versions <- pipeline$run_versions(settings)
+  expect_identical(versions, store$load_run(run$experiment, run$run_key)$manifest$versions)
+  expect_identical(store$run_key(settings, versions), run$run_key)
+})
+
+test_that("run_versions() stops on a method that is not registered, naming it", {
+  settings <- toy_settings()
+  settings$methods <- c("welch_t", "no_such_method")
+
+  expect_error(pipeline$run_versions(settings), "'no_such_method'")
 # Stored stages: reuse and resume ------------------------------------------------------------
 
 two_method_settings <- function(name = "pipeline_test") {
