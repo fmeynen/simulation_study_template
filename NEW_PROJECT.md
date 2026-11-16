@@ -17,6 +17,9 @@ with yours: the tests fail in between and pass again after step 7. Step 8 update
    `registry()` in `R/methods/__init__.R`; the contract test
    (`tests/testthat/test-method-contract.R`) checks every registered method.
 6. Delete the toy parts:
+   - `R/generate/toy.R`, if step 4 did not replace it, and the toy wording in the headers of
+     `R/generate/__init__.R` (`name <- "toy"`, "Model (toy study)") and `R/scenarios/__init__.R`
+     ("Grid columns (toy study ...)");
    - `R/methods/welch_t/`, `R/methods/wilcoxon/`, `R/methods/iterative_fit/` (unless you keep
      one), and their lines in the `box::use()` and in `registry()` of `R/methods/__init__.R`;
    - `experiments/toy_two_arm.R`;
