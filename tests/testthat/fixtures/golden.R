@@ -4,13 +4,14 @@
 #   changes and catches missing method version bumps (TEMPLATE_DESIGN.md Sections 5 and 8).
 #
 # Exports:
-#   golden_run(experiment) -> list(rows, versions)
-#     Runs experiments/<experiment>.R with its full settings() cut to the first two scenarios
-#     and B = 2, in a temporary store (results and data root) that it removes afterwards, so
-#     every unit is computed and nothing is written to the real store. rows: the result rows.
-#     versions: methods (each method's version) and shared (generate$version,
-#     generate$data_schema_version, methods$results_schema_version,
-#     methods$convergence_status_version).
+#   golden_run(experiment) -> list(rows, versions, messages)
+#     Runs experiments/<experiment>.R with its full settings() cut to the first two scenarios,
+#     B = 2 and parallel = FALSE (serial: no cluster), in a temporary store (results and data
+#     root) that it removes afterwards, so every unit is computed and nothing is written to the
+#     real store. rows: the result rows. versions: methods (each method's version) and shared
+#     (generate$version, generate$data_schema_version, pipeline$rng_scheme_version,
+#     methods$results_schema_version, methods$convergence_status_version). messages: the run's
+#     progress messages (character), which it does not print.
 #   compare_golden(experiment, allowed = list(), current = golden_run(experiment),
 #                  fixture = fixture_path(experiment)) -> the differences, invisibly
 #     Compares current with the fixture. allowed: named list, method -> result columns that may
@@ -36,6 +37,7 @@
 #   - Rows are compared per method, keyed by scenario_id and replicate; doubles agree when
 #     |a - b| <= 1e-8 * max(1, |b|) (relative, absolute below 1); NA, NaN and +-Inf must match.
 #   - A change of versions alone is not a difference; make_golden() reports it.
+#   - The fixture holds rows and versions only (not messages).
 # Errors:
 #   - "bump needed": a method's rows changed while its version and every shared version stayed
 #     the same. This fails even when the difference is allowed.
@@ -64,11 +66,18 @@ golden_run <- function(experiment) {
   settings <- env$settings()
   settings$grid <- settings$grid[seq_len(2L), ]
   settings$B <- 2L
+  # Serial: a cluster problem must not show up as a golden failure (the parallel = serial test
+  # covers parallel running), and a golden run should not pay the cluster's start-up cost.
+  settings$parallel <- FALSE
   # A fresh, temporary store: a stored unit from an earlier run must never stand in for a rerun,
   # or a missing version bump would go unnoticed.
   root <- withr::local_tempdir()
   withr::local_envvar(SIM_RESULTS_ROOT = root, SIM_DATA_ROOT = file.path(root, "data"))
-  run <- suppressMessages(pipeline$run_experiment(settings))
+  messages <- character()
+  run <- withCallingHandlers(pipeline$run_experiment(settings), message = function(condition) {
+    messages <<- c(messages, conditionMessage(condition))
+    invokeRestart("muffleMessage")
+  })
   specs <- methods$registry()[settings$methods]
   list(
     rows = run$results,
@@ -77,10 +86,12 @@ golden_run <- function(experiment) {
       shared = c(
         generator = generate$version,
         data_schema = generate$data_schema_version,
+        rng_scheme = pipeline$rng_scheme_version,
         results_schema = methods$results_schema_version,
         convergence_status = methods$convergence_status_version
       )
-    )
+    ),
+    messages = messages
   )
 }
 
@@ -237,8 +248,7 @@ make_golden <- function(experiment, allowed = list(), current = golden_run(exper
       message("make_golden('", experiment, "'): version changes: ", paste(changed, collapse = ", "))
     }
   }
-  current$rows <- drop_ignored(current$rows)
-  saveRDS(current, fixture)
+  saveRDS(list(rows = drop_ignored(current$rows), versions = current$versions), fixture)
   message("make_golden('", experiment, "'): wrote ", fixture)
   invisible(fixture)
 }

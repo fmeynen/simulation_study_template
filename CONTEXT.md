@@ -100,8 +100,8 @@ experiment's golden run (no timings, timestamps or paths) and the method and sha
 only by `make_golden()`, checked by `compare_golden()`.
 _Avoid_: snapshot, reference output.
 
-**Golden run**: an experiment run with its full `settings()` cut to the first two scenarios and
-`B = 2`, the run a golden fixture stores.
+**Golden run**: an experiment run with its full `settings()` cut to the first two scenarios,
+`B = 2` and `parallel = FALSE`, the run a golden fixture stores.
 _Avoid_: golden output, mini run.
 
 **Bump needed**: the failure of `compare_golden()` when a method's golden rows changed while its
@@ -164,8 +164,8 @@ of a method's `defaults`.
 _Avoid_: config, parameters, options.
 
 **Shared versions**: the versions that cover every method's rows: `generate$version`,
-`generate$data_schema_version`, `methods$results_schema_version` and
-`methods$convergence_status_version`. A bumped shared version explains changed golden rows.
+`generate$data_schema_version`, `pipeline$rng_scheme_version`, `methods$results_schema_version`
+and `methods$convergence_status_version`. A bumped shared version explains changed golden rows.
 _Avoid_: global version, schema number.
 
 **Slow test**: a test that runs only with `RUN_SLOW_TESTS=true`, such as a Monte Carlo check; it

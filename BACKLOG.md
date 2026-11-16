@@ -63,3 +63,13 @@ All items are closed; outcomes are under Verified and Known limitations.
   module keeps its own RNG invariant, and a shared helper would need a new module because
   `methods` cannot import `pipeline`), and remove the test copy by generalising
   `first_draws(states, draw)` so the contract test reuses it (review of #21).
+- The shared versions of the golden workflow are listed twice: in `golden_run()`
+  (`tests/testthat/fixtures/golden.R`) and, as part of the run versions, in `run_versions()`
+  (`R/pipeline/run.R`). A new shared version needs edits in the golden code, the golden header
+  and `CONTEXT.md`. Possible fix: build the golden shared versions from
+  `pipeline$run_versions()`, without `methods` and `aggregation` (review of #22).
+- The test "a golden run is serial: it starts no cluster" (`tests/testthat/test-golden.R`) looks
+  for the literal "worker(s)" in the run's messages, from `R/pipeline/run.R`. The pipeline header
+  only says it reports "the number of workers when parallel", so a reworded message would let the
+  test pass without checking anything. Possible fix: state the exact message in the pipeline
+  header, or let the run report whether it was parallel (review of #22).
