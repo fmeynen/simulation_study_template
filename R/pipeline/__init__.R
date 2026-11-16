@@ -15,13 +15,25 @@
 #     aggregate$aggregate_results() of them.
 #   rng_scheme_version  integer; raise by one when a change to the RNG scheme alters the draws
 #
+# Stored stages (store$cached()): per scenario, its generated data (kind "generated", source
+#   generate$name); per scenario x method, its result rows (kind "unit", source the method).
+#   Keys (never parallel, n_cores or the experiment name, so experiments share stored files):
+#     generated: list(scenario = the grid row as a list, seed_base, B, generator,
+#       generator_version, data_schema, rng_scheme)
+#     unit: list(scenario_key = store$hash_key(generated key), method, settings =
+#       methods$resolve_settings(method, overrides), method_version, alpha, results_schema,
+#       convergence_status, rng_scheme)
+#   A scenario's data is read or generated only when one of its units has to be computed.
+#   Reused rows are returned unchanged, so a rerun gives the same result rows.
+#
 # Saving: store$save_run() writes the run folder and the summary under store$results_root().
 #   Versions in the run key: list(methods = named list of the version of each requested
 #   method (only those, so registering a method changes no key), generator, data_schema,
 #   results_schema, convergence_status, aggregation, rng_scheme). The manifest's units table
 #   has one row per scenario x method: scenario_id, method, method_version, status
-#   ("success"), n_replicates, n_failures (rows with status "failure"), time_seconds (elapsed
-#   time of run_method()).
+#   ("success" when computed in this run, "skipped_existing" when reused), n_replicates,
+#   n_failures (rows with status "failure"), time_seconds (elapsed time of the unit in this
+#   run), scenario_key, unit_key and unit_path (relative to store$results_root()).
 #
 # RNG scheme (L'Ecuyer-CMRG):
 #   - set.seed(seed_base) gives the base state. Scenario s owns one stream per stage:
@@ -31,8 +43,10 @@
 #
 # Invariants:
 #   - Serial for now (issue #8 adds parallel running).
-#   - Progress messages (message()) per scenario; the last one holds the run key, the run
-#     folder and the aggregation table.
+#   - Progress messages (message()) per scenario, plus the store's "store: computing ..."
+#     message per stored file it computes; the last one holds the run key, the run folder and
+#     the aggregation table.
+#   - An interrupted run resumes: units stored before the interruption are reused.
 #   - The caller's RNG state is unchanged afterwards.
 # Errors:
 #   - Stops on missing or unknown settings, naming them; on B, seed_base, alpha or smoke of the
@@ -40,7 +54,9 @@
 #     requested.
 #   - Stops when the grid fails scenarios$validate_grid().
 # Never:
-#   - Changes the settings it is given. Writes outside store$results_root().
+#   - Changes the settings it is given. Writes outside store$results_root() and store$data_root().
+#   - Reuses a stored unit after a change to a version, a resolved method setting or alpha
+#     (each is in the unit key).
 # Tests: tests/testthat/test-pipeline.R, tests/testthat/test-experiments.R
 # ---------------------------------------------------------------------------------------------
 # nolint end

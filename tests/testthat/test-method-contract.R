@@ -187,6 +187,21 @@ test_that("run_method() stops on a method name that is not registered, listing t
   expect_error(methods$run_method("welch", contract_data(), list(), 0.05), "'welch'.*welch_t")
 })
 
+test_that("resolve_settings() gives the defaults merged with the overrides, with the checks of run_method()", {
+  expect_identical(methods$resolve_settings(scaled_spec, list()), scaled_spec$defaults)
+  expect_identical(
+    methods$resolve_settings(scaled_spec, list(scale = 2)),
+    utils::modifyList(scaled_spec$defaults, list(scale = 2))
+  )
+  expect_identical(
+    methods$resolve_settings("iterative_fit", list(max_iterations = 5L))$max_iterations,
+    5L
+  )
+  expect_error(methods$resolve_settings(scaled_spec, list(scael = 2)), "Unknown setting.*'scael'")
+  expect_error(methods$resolve_settings(scaled_spec, list(alpha = 0.1)), "alpha")
+  expect_error(methods$resolve_settings("welch", list()), "'welch'.*welch_t")
+})
+
 test_that("the registry holds the three toy methods", {
   expect_setequal(names(methods$registry()), c("welch_t", "wilcoxon", "iterative_fit"))
 })

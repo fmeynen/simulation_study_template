@@ -14,7 +14,5 @@ if (FALSE) {
 # Base packages of the modules that are not built yet (TEMPLATE_DESIGN.md Section 11). Remove a
 # line when the module that uses the package is built and renv's scan can see it there.
 if (FALSE) {
-  library(DBI) # store: the SQLite index
-  library(RSQLite) # store: the SQLite index
   library(ggplot2) # report: plots
 }

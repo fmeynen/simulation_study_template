@@ -1,5 +1,5 @@
 # run_experiment(): checks the settings, then generates, analyses and aggregates, one scenario
-# at a time, in serial; saves the run through the store and returns its handle.
+# at a time, in serial, reusing stored data and units; saves the run and returns its handle.
 
 box::use(
   R/aggregate,
@@ -72,25 +72,86 @@ run_versions <- function(settings) {
   )
 }
 
+# The key of a scenario's generated data: everything its draws depend on.
+generated_key <- function(scenario, settings) {
+  list(
+    scenario = as.list(scenario),
+    seed_base = settings$seed_base,
+    B = settings$B,
+    generator = generate$name,
+    generator_version = generate$version,
+    data_schema = generate$data_schema_version,
+    rng_scheme = rng_scheme_version
+  )
+}
+
+# The key of a result unit (scenario x method): everything its rows depend on.
+unit_key <- function(scenario_key, method, overrides, settings) {
+  spec <- methods$registry()[[method]]
+  list(
+    scenario_key = scenario_key,
+    method = method,
+    settings = methods$resolve_settings(method, overrides),
+    method_version = spec$version,
+    alpha = settings$alpha,
+    results_schema = methods$results_schema_version,
+    convergence_status = methods$convergence_status_version,
+    rng_scheme = rng_scheme_version
+  )
+}
+
+# The data of a scenario, through the store. Called only when a unit has to be computed, so a
+# rerun that reuses every unit never reads the generated data.
+scenario_data <- function(scenario, settings, key) {
+  B <- as.integer(settings$B)
+  store$cached(
+    "generated", key,
+    compute = function() {
+      states <- replicate_states(settings$seed_base, scenario$scenario_id, "generation", B)
+      generate$generate_scenario(scenario, B, states)
+    },
+    source = generate$name, source_version = generate$version,
+    schema_versions = list(data_schema = generate$data_schema_version, rng_scheme = rng_scheme_version)
+  )$value
+}
+
 # The result rows of one scenario and its units table (one row per method).
 run_scenario <- function(scenario, settings) {
-  B <- as.integer(settings$B)
-  states <- replicate_states(settings$seed_base, scenario$scenario_id, "generation", B)
-  data <- generate$generate_scenario(scenario, B, states)
+  key <- generated_key(scenario, settings)
+  scenario_key <- store$hash_key(key)
+  data <- NULL
+  get_data <- function() {
+    if (is.null(data)) data <<- scenario_data(scenario, settings, key)
+    data
+  }
   specs <- methods$registry()
   parts <- lapply(settings$methods, function(method) {
     overrides <- settings$method_settings[[method]]
+    if (is.null(overrides)) overrides <- list()
     start <- proc.time()[["elapsed"]]
-    rows <- methods$run_method(method, data, if (is.null(overrides)) list() else overrides, settings$alpha)
+    stored <- store$cached(
+      "unit", unit_key(scenario_key, method, overrides, settings),
+      compute = function() methods$run_method(method, get_data(), overrides, settings$alpha),
+      source = method, source_version = specs[[method]]$version,
+      schema_versions = list(
+        results_schema = methods$results_schema_version,
+        convergence_status = methods$convergence_status_version,
+        rng_scheme = rng_scheme_version
+      )
+    )
     elapsed <- proc.time()[["elapsed"]] - start
+    rows <- stored$value
     unit <- data.frame(
       scenario_id = as.integer(scenario$scenario_id),
       method = method,
       method_version = as.integer(specs[[method]]$version),
-      status = "success",
+      status = if (stored$status == "computed") "success" else "skipped_existing",
       n_replicates = nrow(rows),
       n_failures = sum(rows$status == "failure"),
-      time_seconds = elapsed
+      time_seconds = elapsed,
+      scenario_key = scenario_key,
+      unit_key = stored$key,
+      unit_path = stored$relative_path
     )
     list(rows = rows, unit = unit)
   })

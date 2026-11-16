@@ -15,6 +15,16 @@ compare <- function(current, fixture, allowed = list()) {
   golden$compare_golden("toy_two_arm", allowed = allowed, current = current, fixture = fixture)
 }
 
+test_that("a golden run uses a temporary store and leaves the current store alone", {
+  root <- local_results_root()
+
+  golden$golden_run("toy_two_arm")
+
+  expect_length(list.files(root, recursive = TRUE, all.files = TRUE), 0L)
+  expect_identical(Sys.getenv("SIM_RESULTS_ROOT"), root)
+  expect_identical(Sys.getenv("SIM_DATA_ROOT"), file.path(root, "data"))
+})
+
 test_that("a fixture made from a golden run passes compare_golden() with that run", {
   fixture <- temp_fixture()
   make_quietly("toy_two_arm", current = run, fixture = fixture)

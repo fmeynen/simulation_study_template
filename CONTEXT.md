@@ -34,9 +34,42 @@ _Avoid_: study (the whole repo), script, simulation.
 _Avoid_: error row, failed fit.
 
 **Manifest**: `manifest.rds` in a run folder: the run key, experiment, smoke flag, settings,
-versions, the units table (one row per scenario x method, with its method version, replicate and
-failure counts and run time), creation time and git commit.
+versions, the units table (one row per scenario x method, with its method version, status
+`success` or `skipped_existing`, replicate and failure counts, run time, scenario key, unit key
+and unit path), creation time and git commit.
 _Avoid_: metadata, run info, log.
+
+**Data root**: the folder generated data goes under: `SIM_DATA_ROOT` when set and not empty,
+otherwise `data/` in the repo root (`store$data_root()`).
+_Avoid_: data dir, cache folder.
+
+**Generated data**: the stored data of one scenario, all B replicates in long format, at
+`<data root>/generated/<generator>/<scenario key>.rds`; shared by every run with the same key.
+_Avoid_: simulated data set, cache, data file.
+
+**Index**: `<results root>/index.sqlite`, one row per stored file (path, kind, key, md5, source
+and its version, schema versions, creation time, git commit, run time). It cannot be rebuilt from
+the files.
+_Avoid_: database, catalogue, registry (the registry lists methods).
+
+**Result unit**: the stored result rows of one scenario x method (all replicates), at
+`<results root>/units/<method>/<unit key>.rds`; shared by every run and experiment with the same
+key.
+_Avoid_: cache entry, chunk, result file.
+
+**Scenario key**: the hash of everything a scenario's generated data depends on: its grid row
+(with `scenario_id`), `seed_base`, B, the generator and its version, the data schema and RNG
+scheme versions.
+_Avoid_: scenario hash, data key.
+
+**Stored file**: a file `store$cached()` writes and reuses: generated data or a result unit. It
+is reused only when its index entry exists, the file exists and its md5 matches.
+_Avoid_: cached file, artifact.
+
+**Unit key**: the hash of everything a result unit depends on: the scenario key, the method and
+its resolved settings and version, alpha, and the results, convergence-status and RNG scheme
+versions. Never `parallel`, `n_cores` or the experiment name.
+_Avoid_: unit hash, method key.
 
 **Golden fixture**: `tests/testthat/fixtures/golden_<experiment>.rds`, the result rows of an
 experiment's golden run (no timings, timestamps or paths) and the method and shared versions; made
@@ -62,9 +95,9 @@ _Avoid_: repetition, iteration, simulation run.
 (`methods$result_columns`).
 _Avoid_: result record, fit result.
 
-**Results root**: the folder all stored files go under: `SIM_RESULTS_ROOT` when set and not
-empty, otherwise `results/` in the repo root (`store$results_root()`). Tests point it at a
-temporary folder.
+**Results root**: the folder result units, the index, run folders and summaries go under:
+`SIM_RESULTS_ROOT` when set and not empty, otherwise `results/` in the repo root
+(`store$results_root()`). Tests point it, and the data root, at a temporary folder.
 _Avoid_: output folder, results dir.
 
 **Run folder**: `<results root>/runs/<experiment>/<run key>/`, holding the manifest,
