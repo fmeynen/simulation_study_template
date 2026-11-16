@@ -1,17 +1,37 @@
 # nolint start: commented_code_linter. The interface header below reads like code on purpose.
 # Module: store ------------------------------------------------------------------------------
-# Purpose: stored files and their keys. For now: the run key, and saving and loading the run
-#   record of one experiment run (run folder) and its summary (TEMPLATE_DESIGN.md Section 9).
-#   Result units, generated data and the SQLite index come later.
+# Purpose: stored files and their keys: generated data and result units behind cached() and the
+#   SQLite index, the run record of one experiment run (run folder) and its summary
+#   (TEMPLATE_DESIGN.md Section 9). Clean-up (prune, list_files) comes later.
 #
 # Exports:
 #   results_root() -> path
 #     The environment variable SIM_RESULTS_ROOT when set and not empty, otherwise
 #     <repo root>/results. The repo root is found from this module's location, not from the
 #     working directory.
+#   data_root() -> path
+#     SIM_DATA_ROOT when set and not empty, otherwise <repo root>/data. Generated data goes here.
+#   hash_key(key) -> string of 16 hex characters
+#     xxhash64 (digest, serializeVersion = 3) of the canonicalised key (a list; see below).
 #   run_key(settings, versions) -> string of 16 hex characters
-#     xxhash64 (digest, serializeVersion = 3) of the canonicalised
-#     list(settings = settings without parallel and n_cores, versions = versions).
+#     hash_key(list(settings = settings without parallel and n_cores, versions = versions)).
+#   lookup(kind, key, source) -> list(key, path, relative_path, reason)
+#     The reuse check of cached() alone: hashes the key and checks the index entry, the file and
+#     its md5, without computing or reading. reason: NA when the file at path can be reused
+#     (read it with readRDS(path)), else why cached() would compute (as below).
+#   cached(kind, key, compute, source, source_version, schema_versions = list(),
+#          time_seconds = NULL)
+#       -> list(value, key, path, relative_path, status, reason)
+#     kind: "generated" (one scenario's data) or "unit" (one scenario x method's result rows).
+#     key: a named list holding everything the value depends on; hashed with hash_key().
+#     compute: function() returning the value (any R object; data only). source: the generator
+#     or method name (it names the folder). source_version: its integer version.
+#     schema_versions: named list, recorded in the index. time_seconds: recorded in the index
+#     instead of the run time of compute() when given (for a value computed elsewhere, such as
+#     on a parallel worker). Returns the value, the key's hash,
+#     the absolute path, the path relative to the root of its kind (as the index records it),
+#     status "skipped_existing" (reused) or "computed", and reason: NA when
+#     reused, else why it computed ("no index entry", "file missing", "md5 mismatch").
 #   save_run(settings, versions, units, results, aggregation)
 #       -> list(experiment, run_key, run_dir, summary_csv, summary_json)
 #     settings: an experiment's settings() (settings$name is the experiment; settings$smoke,
@@ -25,13 +45,27 @@
 #     (the _smoke suffix), FALSE for a full run's. String columns stay character, NA stays NA; a column that is
 #     NA throughout is read as double (the CSV holds no types).
 #
-# Canonicalisation (run_key): recursive. Lists: NULL elements dropped, elements sorted by name
-#   (radix order, so not locale-dependent). Data frames: a named list of columns, row names
-#   dropped. Factors become character, integers double, -0 becomes 0, strings UTF-8; every other
-#   attribute is dropped (names of atomic vectors are kept, unsorted). So B = 3L and B = 3, and
-#   settings written in another order, give the same key. Functions and environments stop.
+# Canonicalisation (hash_key, run_key, cached): recursive. Lists: NULL elements dropped,
+#   elements sorted by name (radix order, so not locale-dependent). Data frames: a named list of
+#   columns, row names dropped. Factors become character, integers double, -0 becomes 0, strings
+#   UTF-8; every other attribute is dropped (names of atomic vectors are kept, unsorted). So
+#   B = 3L and B = 3, and settings written in another order, give the same key. Functions and
+#   environments stop.
 #
-# Layout on disk (<root> = results_root()):
+# cached(): reuses the stored file only when its index entry exists, the file exists and its md5
+#   matches the index. Otherwise it messages "store: computing <kind> <path> (<reason>)", calls
+#   compute(), writes the file atomically and then inserts or replaces its index row. The
+#   index cannot be rebuilt from the files (they hold only data): back up the results root and
+#   the data root together, and keep them on a local disk (SQLite locks are unreliable on
+#   OneDrive and network drives).
+#
+# Layout on disk (<root> = results_root(), <data> = data_root()):
+#   <data>/generated/<generator>/<key>.rds   generated data of one scenario (all replicates)
+#   <root>/units/<method>/<key>.rds          result rows of one scenario x method
+#   <root>/index.sqlite   table files, one row per stored file: path (relative to <data> or
+#     <root>: generated/<generator>/<key>.rds, units/<method>/<key>.rds; the primary key),
+#     kind, key, md5, source, source_version, schema_versions (JSON), created_at, git_commit,
+#     time_seconds (run time of compute()).
 #   <root>/runs/<experiment>/<run key>/manifest.rds
 #     list(run_key, experiment, smoke, settings, versions, units, created_at, git_commit)
 #   <root>/runs/<experiment>/<run key>/combined.rds     list(results, grid = settings$grid)
@@ -40,14 +74,22 @@
 #   <root>/summaries/<experiment>/<run key>[_smoke].json  experiment, run_key, smoke, settings
 #     (grid as rows), versions, created_at, git_commit
 #   created_at: ISO 8601 with offset (2026-11-13T14:05:00+01:00). git_commit: git rev-parse
-#   HEAD in the repo root, NA (JSON null) when git is not available.
+#   HEAD in the repo root (looked up at most once a minute), NA (JSON null) when git is not
+#   available.
 #
 # Invariants:
 #   - The same settings and versions always give the same key, across R sessions, R versions
 #     and package versions (a pinned key in the tests guards this).
-#   - Smoke and full runs, and different experiments, never write to the same place.
-#   - Every write is atomic: a temporary file in the target folder, then file.rename(). Saving
-#     the same run again overwrites its files. Folders are created as needed.
+#   - Smoke and full runs, and different experiments, never write to the same run folder or
+#     summary. Stored files are shared by every run whose key matches.
+#   - Every write is atomic: a temporary file in the target folder, then file.rename(), which
+#     replaces an existing target (also on Windows). Writing the same file again overwrites
+#     it. Folders are created as needed.
+#   - An index row is written only after its file; writes run in a transaction, and a second
+#     R session waits up to 10 s for the lock. Only the main R process calls cached().
+#   - Write guard: when the environment variable SIM_STORE_READ_ONLY is "true" (the pipeline
+#     sets it on parallel workers), cached(), save_run() and every write to a stored file or
+#     the index stop before writing anything.
 # Errors:
 #   - save_run(), load_run() and load_summary() stop on an experiment name that is not letters,
 #     digits, '_' and '-' only; load_run() and load_summary() stop on a run key that is not 16
@@ -56,18 +98,28 @@
 #     looked in, and saying to run experiments/<experiment>.R first. load_summary() does the
 #     same for a missing summary, naming the file looked for.
 #   - run_key() stops on a value it cannot hash (a function or an environment).
+#   - hash_key(), run_key() and cached() stop on a value they cannot hash (a function or an
+#     environment).
+#   - cached() and save_run() stop when SIM_STORE_READ_ONLY is "true", naming it.
+#   - lookup() and cached() stop on an unknown kind and on a source that is not letters,
+#     digits, '_' and '-' only; cached() also on a source_version that is not a whole number.
+#     An error in compute() is passed on; nothing is written.
 #   - A write stops when renaming the temporary file fails; the temporary file is removed.
 # Never:
-#   - Writes outside results_root(). Includes parallel or n_cores in a key.
+#   - Writes outside results_root() and data_root(). Includes parallel or n_cores in a key.
+#   - Reuses a stored file the index does not vouch for.
 # Tests: tests/testthat/test-store.R
 # ---------------------------------------------------------------------------------------------
 # nolint end
 
 #' @export
-box::use(./paths[results_root])
+box::use(./paths[results_root, data_root])
 
 #' @export
-box::use(./key[run_key])
+box::use(./key[hash_key, run_key])
+
+#' @export
+box::use(./cached[cached, lookup])
 
 #' @export
 box::use(./runs[save_run, load_run, load_summary])

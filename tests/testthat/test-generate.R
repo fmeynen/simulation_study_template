@@ -63,3 +63,7 @@ test_that("generate exports an integer generator version and data schema version
   expect_type(generate$data_schema_version, "integer")
   expect_length(generate$data_schema_version, 1L)
 })
+
+test_that("generate exports its name, a folder-safe string", {
+  expect_identical(generate$name, "toy")
+})

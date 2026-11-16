@@ -74,3 +74,23 @@ test_that("toy_two_arm runs welch_t, wilcoxon and iterative_fit", {
 
   expect_identical(env$settings()$methods, c("welch_t", "wilcoxon", "iterative_fit"))
 })
+
+test_that("rerunning the smoke experiment recomputes nothing: every unit is skipped_existing", {
+  local_results_root()
+  env <- new.env()
+  source(experiment_file, local = env)
+  suppressMessages(env$pipeline$run_experiment(env$settings(smoke = TRUE)))
+
+  messages <- character()
+  run <- withCallingHandlers(
+    env$pipeline$run_experiment(env$settings(smoke = TRUE)),
+    message = function(m) {
+      messages <<- c(messages, conditionMessage(m))
+      invokeRestart("muffleMessage")
+    }
+  )
+
+  units <- store$load_run(run$experiment, run$run_key)$manifest$units
+  expect_identical(units$status, rep("skipped_existing", nrow(units)))
+  expect_false(any(grepl("^store: computing", messages)))
+})

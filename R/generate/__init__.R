@@ -8,6 +8,7 @@
 #     scenario: one row of a scenario grid. rng_states: a list of B .Random.seed states, one per
 #     replicate (the pipeline derives them). Returns the data in long format with the columns
 #     scenario_id (integer), replicate (integer, 1..B), arm ("control", "treatment"), y (double).
+#   name                 the generator's name ("toy"); names its folder of stored generated data
 #   version              integer; raise by one when a change alters the generated data
 #   data_schema_version  integer; raise by one when the columns or their meaning change
 #
@@ -30,6 +31,9 @@
 
 #' @export
 box::use(./toy[generate_scenario])
+
+#' @export
+name <- "toy"
 
 #' @export
 version <- 1L

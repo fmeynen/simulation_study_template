@@ -1,4 +1,4 @@
-# The run key: an xxhash64 of the canonicalised settings and versions.
+# Keys: hash_key() is an xxhash64 of a canonicalised list; the run key hashes the settings and versions.
 
 # Settings that do not change results, so they are never part of a key.
 unkeyed_settings <- c("parallel", "n_cores")
@@ -28,14 +28,17 @@ canonicalise <- function(x) {
     double = as.double(x) * 1 + 0, # + 0 turns -0 into 0
     character = vapply(x, enc2utf8, character(1L), USE.NAMES = FALSE),
     NULL = NULL,
-    stop("run_key() cannot hash a value of type '", typeof(x), "'.", call. = FALSE)
+    stop("A key cannot hold a value of type '", typeof(x), "'.", call. = FALSE)
   )
   if (!is.null(keys)) names(out) <- enc2utf8(keys)
   out
 }
 
+hash_key <- function(key) {
+  digest::digest(canonicalise(key), algo = "xxhash64", serializeVersion = 3)
+}
+
 run_key <- function(settings, versions) {
   settings <- settings[setdiff(names(settings), unkeyed_settings)]
-  canonical <- canonicalise(list(settings = settings, versions = versions))
-  digest::digest(canonical, algo = "xxhash64", serializeVersion = 3)
+  hash_key(list(settings = settings, versions = versions))
 }

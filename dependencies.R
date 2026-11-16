@@ -17,4 +17,5 @@ if (FALSE) {
 if (FALSE) {
   library(DBI) # store: the SQLite index
   library(RSQLite) # store: the SQLite index
+  library(ggplot2) # report: plots
 }

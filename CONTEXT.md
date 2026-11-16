@@ -34,9 +34,70 @@ _Avoid_: study (the whole repo), script, simulation.
 _Avoid_: error row, failed fit.
 
 **Manifest**: `manifest.rds` in a run folder: the run key, experiment, smoke flag, settings,
-versions, the units table (one row per scenario x method, with its method version, replicate and
-failure counts and run time), creation time and git commit.
+versions, the units table (one row per scenario x method, with its method version, status
+`success` or `skipped_existing`, replicate and failure counts, run time, scenario key, unit key
+and unit path), creation time and git commit.
 _Avoid_: metadata, run info, log.
+
+**Data root**: the folder generated data goes under: `SIM_DATA_ROOT` when set and not empty,
+otherwise `data/` in the repo root (`store$data_root()`).
+_Avoid_: data dir, cache folder.
+
+**Generated data**: the stored data of one scenario, all B replicates in long format, at
+`<data root>/generated/<generator>/<scenario key>.rds`; shared by every run with the same key.
+_Avoid_: simulated data set, cache, data file.
+
+**Index**: `<results root>/index.sqlite`, one row per stored file (path, kind, key, md5, source
+and its version, schema versions, creation time, git commit, run time). It cannot be rebuilt from
+the files.
+_Avoid_: database, catalogue, registry (the registry lists methods).
+
+**Result unit**: the stored result rows of one scenario x method (all replicates), at
+`<results root>/units/<method>/<unit key>.rds`; shared by every run and experiment with the same
+key.
+_Avoid_: cache entry, chunk, result file.
+
+**Scenario key**: the hash of everything a scenario's generated data depends on: its grid row
+(with `scenario_id`), `seed_base`, B, the generator and its version, the data schema and RNG
+scheme versions.
+_Avoid_: scenario hash, data key.
+
+**Stored file**: a file `store$cached()` writes and reuses: generated data or a result unit. It
+is reused only when its index entry exists, the file exists and its md5 matches.
+_Avoid_: cached file, artifact.
+
+**Unit key**: the hash of everything a result unit depends on: the scenario key, the method and
+its resolved settings and version, alpha, and the results, convergence-status and RNG scheme
+versions. Never `parallel`, `n_cores` or the experiment name.
+_Avoid_: unit hash, method key.
+
+**Worker**: an R process of the PSOCK cluster of a parallel run (`parallel = TRUE`). It computes
+the generated data and result rows of the scenarios it is sent and returns them; it never writes
+to the store (write guard).
+_Avoid_: node, child, slave.
+
+**Task**: the work a worker (or, in serial, the main process) does for one scenario:
+generate its data or read the stored data, then run the methods whose units are not stored yet.
+`plan_scenario()` makes it, `compute_task()` does it, the main process stores what it returns.
+Tasks run in batches (1 scenario in serial, `4 * n_cores` in parallel).
+_Avoid_: job, chunk.
+
+**Write guard**: the store's refusal to write when `SIM_STORE_READ_ONLY` is `"true"`, as it is on
+every worker, so only the main process writes stored files, run folders, summaries and the index.
+_Avoid_: lock, read-only mode.
+
+**Golden fixture**: `tests/testthat/fixtures/golden_<experiment>.rds`, the result rows of an
+experiment's golden run (no timings, timestamps or paths) and the method and shared versions; made
+only by `make_golden()`, checked by `compare_golden()`.
+_Avoid_: snapshot, reference output.
+
+**Golden run**: an experiment run with its full `settings()` cut to the first two scenarios and
+`B = 2`, the run a golden fixture stores.
+_Avoid_: golden output, mini run.
+
+**Bump needed**: the failure of `compare_golden()` when a method's golden rows changed while its
+`version` and every shared version stayed the same; the fix is a version bump, never a new fixture.
+_Avoid_: version mismatch, stale version.
 
 **Method spec**: the list a method exports (`name`, `version`, `defaults`, `fit`, and optionally
 `applies`); `registry()` lists every method spec by name.
@@ -58,9 +119,9 @@ _Avoid_: analysis script, notebook.
 (`methods$result_columns`).
 _Avoid_: result record, fit result.
 
-**Results root**: the folder all stored files go under: `SIM_RESULTS_ROOT` when set and not
-empty, otherwise `results/` in the repo root (`store$results_root()`). Tests point it at a
-temporary folder.
+**Results root**: the folder result units, the index, run folders and summaries go under:
+`SIM_RESULTS_ROOT` when set and not empty, otherwise `results/` in the repo root
+(`store$results_root()`). Tests point it, and the data root, at a temporary folder.
 _Avoid_: output folder, results dir.
 
 **Run folder**: `<results root>/runs/<experiment>/<run key>/`, holding the manifest,
@@ -87,6 +148,11 @@ _Avoid_: design matrix, parameter table.
 **Settings**: the list an experiment's `settings()` returns; `method_settings` are the overrides
 of a method's `defaults`.
 _Avoid_: config, parameters, options.
+
+**Shared versions**: the versions that cover every method's rows: `generate$version`,
+`generate$data_schema_version`, `methods$results_schema_version` and
+`methods$convergence_status_version`. A bumped shared version explains changed golden rows.
+_Avoid_: global version, schema number.
 
 **Slow test**: a test that runs only with `RUN_SLOW_TESTS=true`, such as a Monte Carlo check; it
 starts with `skip_if_not_slow()`.

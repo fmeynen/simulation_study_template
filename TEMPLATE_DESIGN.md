@@ -125,11 +125,11 @@ Every folder under `R/` is a [box](https://klmr.me/box/) module. Only functions 
 | Module | Interface (first draft) | Hides |
 |---|---|---|
 | `scenarios` | `build_grid(...)`, `bind_grids(...)`, `validate_grid(grid)` | Cartesian expansion, type checks, `scenario_id` numbering, rejection of renamed values with a helpful message |
-| `generate` | `generate_scenario(scenario, B, rng_states)` → long data frame with a fixed column set | The data-generating model, dropout/missingness, transformations |
-| `methods` | `registry()`, `run_method(method, data, settings, alpha)` → result rows | Each method's preparation, fit, extraction, convergence rules; one error boundary per replicate |
-| `pipeline` | `run_experiment(settings)` → handle to the stored results; `default_n_cores()` | Stage order, RNG streams, `parallel_map()`, progress messages, calling `store` |
+| `generate` | `generate_scenario(scenario, B, rng_states)` → long data frame with a fixed column set; `name`, `version`, `data_schema_version` | The data-generating model, dropout/missingness, transformations |
+| `methods` | `registry()`, `run_method(method, data, settings, alpha)` → result rows; `resolve_settings(method, settings)` | Each method's preparation, fit, extraction, convergence rules; one error boundary per replicate |
+| `pipeline` | `run_experiment(settings)` → handle to the stored results; `default_n_cores()` | Stage order, RNG streams, `map_tasks()`, progress messages, calling `store` |
 | `aggregate` | `aggregate_results(results, scenarios, alpha)` → one row per scenario × method | Performance metrics (bias, MSE, coverage, type I error, power, convergence shares, run time) and their eligibility rules |
-| `store` | `cached(kind, key, compute)`, `save_run(...)`, `load_run(experiment, run_key)`, `prune(keep, dry_run = TRUE)`, `list_files()` | Paths, key hashing, the SQLite index, md5 checks, atomic writes (Section 9) |
+| `store` | `cached(kind, key, compute, source, source_version, schema_versions, time_seconds)`, `lookup(kind, key, source)`, `hash_key(key)`, `results_root()`, `data_root()`, `save_run(...)`, `load_run(experiment, run_key)`, `prune(keep, dry_run = TRUE)`, `list_files()` | Paths, key hashing, the SQLite index, md5 checks, atomic writes (Section 9) |
 | `report` | `load_results(experiment, settings, level = "summary")`, `table_*()`, `plot_*()` | Finding the run for `settings`, reading summaries or run folders, formatting, ggplot themes |
 
 Callers use them as `box::use(R/pipeline, R/scenarios)` and then `pipeline$run_experiment(...)`.
@@ -231,9 +231,9 @@ only the rest (Section 9).
 
 **Parallel running:**
 
-- `parallel_map()` uses a PSOCK cluster (`parallel::parLapplyLB()`), which works on Windows.
+- `map_tasks()` uses a PSOCK cluster (`parallel::parLapplyLB()`), which works on Windows.
   `parallel = FALSE` by default; experiment settings set `n_cores` (default: physical cores − 1).
-- Workers start with `--no-init-file`, get the master's `.libPaths()` and `box.path`, and load
+- Workers start with `--no-init-file`, get the main process's `.libPaths()` and `box.path`, and load
   modules with `box::use()`.
 - Serial and parallel runs give identical results; `test-parallel.R` checks this.
 - Starting a cluster costs a few seconds, so the README notes that smoke runs may be faster in
@@ -305,10 +305,12 @@ There is no CI; agents and you run the same commands locally.
 **Golden workflow** (from RealiseD):
 
 1. A golden test fails after a change that should not affect results → fix the code.
-2. After an intended change: run `compare_golden(experiment, allowed = list(...))` with an explicit
-   list of the differences you expect; it fails on anything outside that list.
-3. Only then regenerate with `make_golden(experiment)` and list the differences and the reason in
-   the commit message. Never regenerate "to be safe".
+2. After an intended change: bump the version that covers it (the method's, or a shared one), then
+   run `compare_golden(experiment, allowed = list(...))` with an explicit list of the differences
+   you expect; it fails on anything outside that list.
+3. Only then regenerate with `make_golden(experiment, allowed = list(...))`, which repeats the
+   check with the same list and refuses to write when it fails, and list the differences and the
+   reason in the commit message. Never regenerate "to be safe".
 
 When a module is reorganised to hide more, old tests of its internals are replaced by interface
 tests and then deleted. Old and new tests are not both kept.
@@ -456,7 +458,8 @@ aggregation table) and `<run key>.json` (settings, versions, run key, creation t
 
 ### Verify when building
 
-- Verified on 2026-11-13 (R 4.6, Windows): `file.rename()` replaces an existing target.
+- Verified on 2026-11-13 (R 4.6, Windows): `file.rename()` replaces an existing target. The
+  store tests overwrite stored files, so this stays checked.
 - SQLite locking on network or synced drives (OneDrive), where locks can be unreliable; the
   README should say to keep `results/` on a local disk.
 - Index growth and lookup speed with tens of thousands of units.

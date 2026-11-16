@@ -26,7 +26,8 @@ Rscript tests/testthat.R               # fast tests
 ```
 
 Smoke runs use `settings(smoke = TRUE)` and may be faster in serial, because starting a cluster
-costs a few seconds. Adding a value inside an existing scenario grid renumbers the scenarios and
+costs a few seconds. With `parallel = TRUE` in the settings a run uses `n_cores` workers (default:
+`pipeline$default_n_cores()`, the physical cores minus one); the results are the same as in serial. Adding a value inside an existing scenario grid renumbers the scenarios and
 changes their random draws; add new grids at the end with `bind_grids()` instead.
 
 ## Reports
@@ -43,5 +44,9 @@ quarto render reports/drafts/toy_two_arm.qmd -P smoke:true   # after a smoke run
 
 - `results/summaries/<experiment>/<run key>.csv` + `.json`: committed summaries of full runs.
 - `results/runs/`, `results/units/`, `data/generated/` and `results/index.sqlite`: local only.
-  The index cannot be rebuilt from the files, so back up `results/` as a whole, and keep it on a
-  local disk (not OneDrive or a network drive).
+  A rerun reuses every stored file whose key is unchanged, and an interrupted run resumes where
+  it stopped; a message says why a file is recomputed (no index entry, file missing, md5
+  mismatch).
+- The index cannot be rebuilt from the files (they hold only data): losing it means recomputing
+  everything. Back up `results/` as a whole (with `data/generated/`), and keep both on a local
+  disk, not OneDrive or a network drive, where SQLite locks are unreliable.
